@@ -1,0 +1,1541 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>AutoKaggle</title>
+<style>
+:root {
+  color-scheme: dark;
+  --page: #16181b; --panel: #1c1f22; --border: #33373c; --grid: #2f3337; --axis: #4a4f55;
+  --ink: #e6e7e9; --ink-2: #a3a7ad; --valid: #338ced; --board: #e76624;
+  --good: #2fb170; --bad: #c93a3a; --raw: #9085e9; --same: #8b929a; --warn: #d9a21b;
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 16px; background: var(--page); color: var(--ink);
+  font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 20px;
+  margin: 0 0 12px; }
+header p { margin: 0; font-variant-numeric: tabular-nums; }
+h1 { font-size: 17px; font-weight: 600; margin: 0; }
+h2 { font-size: 14px; font-weight: 600; margin: 0 0 8px; }
+main { display: grid; grid-template-columns: minmax(0, 10fr) minmax(0, 12fr); gap: 10px; }
+.wide { grid-column: 1 / -1; }
+.frozen .top { display: none; }
+.tall { height: 430px; }
+section { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px;
+  display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+p { margin: 0 0 8px; color: var(--ink-2); }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-bottom: 6px; }
+.legend span { display: inline-flex; align-items: center; gap: 7px; }
+.legend i { width: 10px; height: 10px; border-radius: 50%; }
+#plot { position: relative; flex: 1; min-height: 240px; }
+#checks { position: relative; height: 340px; }
+#checks svg, #plot svg { position: absolute; inset: 0; display: block; }
+svg text { fill: var(--ink-2); font: 12px system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-variant-numeric: tabular-nums; }
+svg text.value { fill: var(--ink); font-size: 13px; font-weight: 600; }
+#checks .stack-label { fill: var(--warn); stroke: var(--panel); stroke-width: 4px; paint-order: stroke; }
+svg .hit { fill: transparent; outline: none; }
+#tip { position: fixed; pointer-events: none; display: none; max-width: min(440px, 92vw); overflow-wrap: anywhere; padding: 12px 15px; z-index: 2;
+  background: #272b30; border: 1px solid var(--axis); border-radius: 8px; font-size: 15px; line-height: 1.45; }
+#tip > b { display: block; font-size: 16px; font-weight: 600; }
+#tip div { margin-top: 5px; }
+#tip div b { font-weight: 600; font-variant-numeric: tabular-nums; }
+#tip i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; }
+#cycle { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
+#state { display: flex; align-items: center; gap: 10px; flex: 1 1 150px; min-width: 0; }
+#state i { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+#state b { font-size: 20px; font-weight: 600; }
+#state small, .stat small { display: block; color: var(--ink-2); font-size: 12px; }
+.stat b { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.due b { color: var(--warn); }
+.note { color: var(--warn); }
+#cycle .group { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; align-self: stretch; border-left: 1px solid var(--axis); padding-left: 12px; }
+.lamps { display: flex; gap: 7px; height: 30px; align-items: center; }
+.lamps i { width: 15px; height: 15px; border-radius: 50%; border: 1px solid var(--axis); }
+.lamps i.on { background: var(--valid); border-color: var(--valid); box-shadow: 0 0 7px var(--valid); }
+.old { opacity: .45; }
+.bar { height: 6px; border-radius: 3px; background: var(--grid); margin-top: 5px; min-width: 90px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--valid); border-radius: 3px; }
+.empty { margin: 4px 0; }
+#submit { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 24px; margin-bottom: 8px; }
+#submit .legend { margin: 0; gap: 4px 16px; }
+#submit .legend i { border-radius: 3px; }
+#lanes { position: relative; flex: 1; }
+#lanes svg { display: block; }
+#lanes text.lane { fill: var(--ink); font-size: 13px; }
+.scroll { overflow: auto; flex: 1; min-height: 0; }
+table { width: 100%; border-collapse: collapse; }
+th { position: sticky; top: 0; background: var(--panel); color: var(--ink-2); font-weight: 500; text-align: left;
+  box-shadow: inset 0 -1px var(--border); }
+th, td { padding: 8px 10px; vertical-align: top; }
+td { border-bottom: 1px solid var(--grid); overflow-wrap: anywhere; }
+th.num, td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+td small { display: block; color: var(--ink-2); font-size: 12px; white-space: nowrap; }
+td p { margin: 0; color: var(--ink); }
+#rows td { padding-top: 6px; padding-bottom: 6px; }
+.versions th, .versions td { padding-left: 7px; padding-right: 7px; }
+.versions thead { position: sticky; top: 0; z-index: 1; } .versions th { position: static; vertical-align: bottom; }
+.versions th.group { text-align: center; border-bottom: 1px solid var(--axis); padding-bottom: 3px; }
+#rows td:first-child { white-space: nowrap; }
+#rows small { display: inline; margin-left: 6px; }
+#rows small.gain { display: block; margin: 0; }          /* the change stands under its number: eight columns fit without scrolling */
+.versions th.num { white-space: nowrap; font-size: 12px; vertical-align: bottom; }
+@media (max-width: 1450px) { .versions th, .versions td { padding-left: 4px; padding-right: 4px; } .versions td { font-size: 13px; } .versions th.num { font-size: 11px; } }
+#rows .chip { margin: -2px 0; }
+tr.on td { background: #262b31; }
+#rows tr.dropped td, #rows tr.dropped p { color: var(--ink-2); }
+#rows tr.dropped p.why { font-size: 12px; }
+#rows p.why::first-letter { text-transform: uppercase; }
+.head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 12px; margin-bottom: 8px; }
+.head h2 { margin: 0; }
+.top { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 2fr); gap: 10px; }
+#line svg, #burn svg { display: block; }
+#line text.lane { fill: var(--ink); font-size: 15px; }
+#line text.speed { fill: var(--ink); font-size: 14px; }
+#line text.job { fill: var(--ink); font-size: 14px; }
+#line text.idle { fill: var(--ink-2); }
+#line text.job.first { font-weight: 600; }
+#line text.end { fill: var(--bad); font-size: 14px; }
+#line text.axis { font-size: 13px; }
+.facts { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 18px; margin: 4px 0 18px; }
+.facts b { display: block; font-size: 30px; line-height: 1.2; font-weight: 600; white-space: nowrap; }
+.facts span { display: block; font-size: 16px; }
+.facts .bar { grid-column: 1 / -1; margin-top: 8px; height: 12px; border-radius: 4px; }
+.facts .bar i { background: var(--raw); border-radius: 4px; }
+.good { color: var(--good); } .late { color: var(--bad); }
+#burn text { font-size: 13px; }
+/* the tokens in one line beside their name */
+.token-head, #facts { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; }
+.token-head { margin-bottom: 8px; } .token-head h2 { margin: 0; }
+#facts b { font-size: 17px; font-weight: 600; white-space: nowrap; margin-right: 5px; } #facts span { font-size: 13px; }
+#facts .bar { align-self: center; width: 70px; height: 8px; margin: 0; border-radius: 4px; }
+#facts .bar i { background: var(--raw); border-radius: 4px; }
+.spend { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--axis); }
+.spend .facts { grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 8px 14px; margin-bottom: 8px; }
+.spend .facts b { font-size: 22px; } .spend .facts span { font-size: 13px; }
+.spend td { font-size: 14px; padding: 4px 5px; vertical-align: middle; white-space: nowrap; }
+.spend th { font-size: 12px; padding-left: 5px; padding-right: 5px; }
+.spend th:nth-child(2) { width: 24%; }
+.spend td:nth-child(3), .spend td:nth-child(4), .spend td:nth-child(5), .spend th.num { text-align: right; }
+.spend td:nth-child(3), .spend td:nth-child(5) { font-weight: 600; }
+.spend .model { color: var(--ink-2); font-weight: 400; font-size: 12px; }
+.spend td.still { color: var(--ink-2); font-weight: 400; }
+.spend .line { width: 100%; height: 14px; margin: 0; background: none; }
+.spend .line i { border-radius: 4px; }
+.deals table { table-layout: fixed; }
+.deals th { white-space: nowrap; }
+.deals th:nth-child(1) { width: 44px; }
+.lamp { display: block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid; opacity: 0.6; }
+.lamp.on { background: currentColor; opacity: 1; box-shadow: 0 0 7px currentColor; }
+.deals th.gain { width: 104px; } .deals th.chance { width: 118px; } .deals th.yield { width: 134px; } .deals th.pay { width: 185px; } .deals th.status { width: 104px; } .deals th.where { width: 124px; } .deals th.work { width: 136px; } .deals th.cost { width: 90px; } .deals th.last { width: 330px; } #queue th.last { width: 170px; }
+.deals td.plan { color: var(--ink-2); }
+.chip { display: inline-block; padding: 1px 9px; border-radius: 6px; white-space: nowrap; font-size: 14px; border: 1px solid color-mix(in srgb, var(--c) 60%, transparent); background: color-mix(in srgb, var(--c) 20%, transparent); }
+.chip.on { background: var(--c); border-color: var(--c); color: #14171a; font-weight: 600; }
+.chip.wait { background: transparent; color: var(--ink-2); }
+.deals th { padding-top: 4px; padding-bottom: 5px; }
+.deals td { vertical-align: middle; font-size: 15px; line-height: 1.35; padding-top: 5px; padding-bottom: 5px; }
+.deals td.big { font-weight: 600; white-space: nowrap; }
+.pair { display: flex; align-items: center; gap: 10px; }
+.pair span { flex: 0 0 96px; white-space: nowrap; }
+.pair.short span { flex-basis: 78px; }
+.pair .line { flex: 1; margin: 0; }
+.deals tfoot td { border-top: 2px solid var(--ink-2); border-bottom: 0; padding-top: 10px; font-size: 16px; }
+.deals td.guess { color: var(--ink-2); font-weight: 400; }
+.deals td b { font-weight: 600; }
+.line { position: relative; height: 10px; width: 190px; max-width: 100%; margin-top: 6px; border-radius: 4px; background: var(--grid); overflow: hidden; display: flex; gap: 2px; }
+.line i { display: block; height: 100%; min-width: 3px; box-sizing: border-box; }
+.line i.maybe { opacity: 0.45; margin-left: -2px; }
+.line i.hollow { background: transparent !important; border: 2px solid; border-radius: 4px; }
+/* beside the timeline: the tokens and the agents never make the row higher than it, the table scrolls if it must */
+@media (min-width: 1151px) {
+  .top > section:nth-child(2) { contain: size; display: flex; flex-direction: column; overflow: hidden; }
+  .top .spend { flex: 1 1 0; min-height: 0; overflow: auto; margin-top: 8px; padding-top: 8px; }
+  .top .spend td { padding-top: 1px; padding-bottom: 1px; font-size: 13px; line-height: 18px; }
+  .top .spend th { padding-top: 0; padding-bottom: 2px; }
+  .top .spend h2 { margin-bottom: 6px; }
+  .top .spend .facts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 10px; margin: 0 0 6px; }
+  .top .spend .facts b { font-size: 17px; } .top .spend .facts span { font-size: 12px; line-height: 14px; display: block; }
+}
+/* a narrow column: the bars of the agents give their place to the numbers */
+@media (min-width: 1151px) and (max-width: 1550px) {
+  .top .spend th:nth-child(2), .top .spend td:nth-child(2) { display: none; }
+}
+/* the fixed columns of the hypotheses leave no room for their text below this width: then they are narrower */
+@media (max-width: 1600px) {
+  .deals th { font-size: 12px; } .deals th:nth-child(1) { width: 34px; } .deals td { font-size: 14px; }
+  .deals tr.league td { font-size: 16px; font-weight: 600; padding-top: 16px; }
+  .deals th.gain { width: 64px; } .deals th.chance { width: 88px; } .deals th.yield { width: 106px; } .deals th.pay { width: 70px; } .deals th.status { width: 86px; } .deals th.where { width: 102px; } .deals th.work { width: 104px; } .deals th.cost { width: 54px; } .deals th.last { width: 160px; } #queue th.last { width: 84px; }
+  .deals th, .deals td { padding-right: 6px; }
+  .deals .chip { font-size: 13px; padding: 1px 6px; }
+}
+@media (max-width: 1150px) {
+  .top { grid-template-columns: minmax(0, 1fr); }
+  .pair { display: inline; }
+  .pair .line { margin-top: 3px; height: 8px; }
+  main { grid-template-columns: minmax(0, 1fr); }
+  .tall { height: auto; }
+  #plot { min-height: 340px; }
+}
+@media (max-width: 600px) {
+  #cycle .group { width: 100%; border-left: 0; border-top: 1px solid var(--axis); padding: 10px 0 0; }
+  .facts b { font-size: 26px; }
+  #line text.job { font-size: 13px; }
+  #line text.job.queued { font-size: 14px; }
+  .spend .facts { grid-template-columns: 1fr 1fr; }
+  .spend thead { display: none; }
+  .spend tr { display: grid; grid-template-columns: minmax(0, 1fr) auto 58px 72px; padding: 8px 0; border-bottom: 1px solid var(--grid); }
+  .spend td { border: 0; padding: 2px 0; }
+  .spend td:nth-child(2) { grid-row: 2; grid-column: 1 / -1; }
+  .deals thead { display: none; }
+  .deals tr { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 18px; padding: 7px 0; border-bottom: 1px solid var(--grid); }
+  .deals td { display: block; border: 0; padding: 2px 0; }
+  .deals td:not([data-l]), .deals td:last-child { grid-column: 1 / -1; }
+  .deals td:first-child { display: none; }
+  .deals td:empty { display: none; }
+  .deals td[data-l]::before { content: attr(data-l) ": "; color: var(--ink-2); font-size: 14px; font-weight: 400; }
+  #rows td:nth-child(2) { min-width: 190px; }
+  body { padding: 10px; }
+  section { padding: 10px; }
+  table { font-size: 13px; }
+  th, td { padding: 7px 4px; }
+}
+</style>
+</head>
+<body>
+<header><h1>AutoKaggle</h1><p id="fresh"></p></header>
+<main>
+  <section class="wide" id="cycle"></section>
+  <div class="wide top">
+    <section>
+      <h2>Чем заняты машины</h2>
+      <div id="line"></div>
+    </section>
+    <section>
+      <div class="token-head"><h2>Токены</h2><div id="facts"></div></div>
+      <div id="burn"></div>
+      <div class="spend">
+        <h2>Расходы на агентов</h2>
+        <div class="facts" id="spend-facts"></div>
+        <div id="spend"></div>
+      </div>
+    </section>
+  </div>
+  <section class="tall">
+    <h2>Качество версий</h2>
+    <div class="legend">
+      <span id="valid-legend"><i style="background:var(--valid)"></i>accuracy-organic-cv3 и её 95 %-й интервал</span>
+      <span><i style="border:2px solid var(--board)"></i>публичный лидерборд</span>
+      <span><i style="width:16px;height:0;border-radius:0;border-top:2px dashed #d9a21b"></i>первое место и границы медалей на лидерборде, <b id="medal-date"></b></span>
+    </div>
+    <div id="plot"></div>
+  </section>
+  <section class="tall">
+    <h2>Версии модели</h2>
+    <div class="scroll">
+      <table class="versions">
+        <thead><tr><th rowspan="2">Версия</th><th rowspan="2">Чем отличается от прошлой</th><th class="group" colspan="2">Organic CV</th><th class="group" colspan="2">Synthetic Hold</th><th class="num" rowspan="2" data-tip="Лидерборд&#10;В скобках — разница с прошлой отправленной версией.">Лидерборд</th>
+          <th class="num" rowspan="2" data-tip="Сколько часов считается сабмит&#10;Предел Kaggle — 9 ч.&#10;«≈» — наш расчёт, «≤» — не дольше этого.">Сабмит,<br>ч</th></tr>
+          <tr><th class="num" data-tip="accuracy-organic-cv3&#10;150 официальных промптов, три части.&#10;По ней решаем, брать ли правку.">Accuracy</th><th class="num" data-tip="logloss-organic-cv3&#10;150 официальных промптов, меньше — лучше.&#10;В скобках — изменение к прошлой версии.">Logloss</th><th class="num" data-tip="accuracy-synthetic-hold&#10;5523 отложенных синтетических текста.&#10;По всем этажам решения.&#10;На вердикт не влияет.">Accuracy</th><th class="num" data-tip="logloss-synthetic-hold&#10;По всем этажам, меньше — лучше.&#10;В скобках — изменение к прошлой версии.&#10;На вердикт не влияет.">Logloss</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </section>
+  <section class="wide" id="hypotheses">
+    <h2 id="checks-title">Какие гипотезы улучшили модель</h2>
+    <p>Разница с моделью, поверх которой проверяли.</p>
+    <div class="legend" id="checks-legend"></div>
+    <div id="checks" tabindex="0" role="group" aria-label="Проверки гипотез, стрелки влево и вправо перебирают точки"></div>
+  </section>
+  <section class="wide deals">
+    <h2>Очередь гипотез</h2>
+    <div id="queue"></div>
+  </section>
+  <section class="wide deals">
+    <h2>Отложенные правки</h2>
+    <div id="postponed"></div>
+  </section>
+  <section>
+    <h2>Время сабмита</h2>
+    <div id="submit"></div>
+    <div id="lanes"></div>
+  </section>
+</main>
+<div id="tip"></div>
+<script>
+let versions = [{"name": "public_stack_base", "date": "2026-12-29", "changes": ["Публичный ноутбук 0.783 без наших правок"], "leaderboard": 78.3, "sent": "2026-12-29", "kaggle_tag": "v0", "notebook": "vdovedov/public-stack-base", "took": [4.94, 4.99], "no_validation": "Не считали: ноутбук учился на всех наших 150 промптах, честная проверка будет с v2", "sent_at": 1798565298.16, "submission_id": 60675990}, {"name": "public_stack_speedup", "date": "2026-12-30", "changes": ["v0 и все 11 ускорений"], "kaggle_tag": "v1", "notebook": "vdovedov/model-v1", "leaderboard": 77.0, "sent": "2026-12-30", "took": [8.48, 8.53], "dropped": "Вышло медленнее, 8.5 ч вместо 5, и балл ниже", "no_validation": "Не считали: ноутбук учился на всех наших 150 промптах, честная проверка будет с v2", "sent_at": 1798598114.647, "submission_id": 60695137}, {"name": "public_stack_speedup", "date": "2026-12-30", "changes": ["v0 и 5 безопасных ускорений из 11"], "leaderboard": 78.3, "sent": "2026-12-30", "kaggle_tag": "v1", "notebook": "vdovedov/safe-speedups", "no_validation": "Не считали: ноутбук учился на всех наших 150 промптах, честная проверка будет с v2", "took": [4.18, 4.23], "sent_at": 1798632805.787, "submission_id": 60718336}, {"name": "public_readers_pool_only", "date": "2026-12-31", "changes": ["v1 с моделями, обученными нами"], "kaggle_tag": "v2", "notebook": "vdovedov/model-v2", "score": 78.43, "se": 0.849, "gain": null, "gain_se": null, "logloss": 0.6429, "logloss_se": 0.0203, "logloss_gain": null, "logloss_gain_se": null, "no_gain": "Не считали: у v1 нет валидации, её модели учились на всех наших 150 промптах", "leaderboard": 72.8, "sent": "2027-01-02", "held": {"held_score": 73.2688, "held_logloss": 0.881869, "held_floors": "все этажи", "held_partial": {"held_score": 66.2295, "held_logloss": 0.874002, "held_floors": "этажи 1–2"}}, "sent_at": 1798856435.7, "submission_id": 60845999, "took": [4.33, 4.43], "waited": 4.09}, {"name": "vote_weights_family", "date": "2026-12-31", "kaggle_tag": "v3", "notebook": "vdovedov/model-v3", "changes": ["веса голосов: одни на всех → свои для семейства авторов"], "score": 79.21, "se": 0.833, "gain": 0.779, "gain_se": 0.416, "logloss": 0.6232, "logloss_se": 0.0216, "logloss_gain": 0.0197, "logloss_gain_se": 0.005, "leaderboard": 73.7, "sent": "2027-01-02", "held": {"held_score": 73.4235, "held_logloss": 0.872584, "held_floors": "все этажи", "held_partial": {"held_score": 66.7093, "held_logloss": 0.860803, "held_floors": "этажи 1–2"}, "held_gain": 0.1547000000000054, "held_logloss_gain": 0.009284999999999988}, "sent_at": 1798855017.773, "submission_id": 60845129, "took": [4.48, 4.53]}, {"name": "soft_duplicate_author_penalty", "date": "2027-01-01", "changes": ["общий автор пары: без штрафа → мягкий штраф"], "score": 79.58, "se": 0.822, "gain": 0.37, "gain_se": 0.22, "logloss": 0.6185, "logloss_se": 0.0212, "logloss_gain": 0.0047, "logloss_gain_se": 0.0016, "leaderboard": null, "sent": null, "held": {"held_score": 73.6573, "held_logloss": 0.871554, "held_floors": "все этажи", "held_partial": {"held_score": 67.0534, "held_logloss": 0.859223, "held_floors": "этажи 1–2"}, "held_gain": 0.23380000000000223, "held_logloss_gain": 0.0010299999999999754}}, {"name": "qwen27b_group_reading", "date": "2027-01-01", "changes": ["Qwen 27B: по одному → до шести вместе"], "score": 81.25, "se": 0.822, "gain": 1.668, "gain_se": 0.402, "logloss": 0.5838, "logloss_se": 0.0208, "logloss_gain": 0.0347, "logloss_gain_se": 0.0044, "leaderboard": 74.9, "sent": "2027-01-02", "kaggle_tag": "v5", "notebook": "vdovedov/model-v5", "held": {"held_score": 73.9736, "held_logloss": 0.855391, "held_floors": "все этажи", "held_partial": {"held_score": 67.6678, "held_logloss": 0.844674, "held_floors": "этажи 1–2"}, "held_gain": 0.31629999999999825, "held_logloss_gain": 0.01616300000000004}, "sent_at": 1798853739.78, "submission_id": 60844505, "took": [5.4, 5.45]}];
+const page = {"name": "Публичное решение", "since": "2026-12-29T19:00:00+03:00"}, frozen = page.frozen ? page.frozen.split("-").reverse().slice(0, 2).join(".") : "";    // a frozen solution: no machines, no tokens, no clock
+document.title = "AutoKaggle" + (frozen && ", заморожено");
+document.querySelector("h1").textContent = document.title;
+document.body.classList.toggle("frozen", !!frozen);
+const plot = document.getElementById("plot"), tip = document.getElementById("tip"), rows = document.getElementById("rows");
+const num = v => v.toFixed(1), percent = v => num(v) + " %";
+const has = v => v !== null && v !== undefined;
+const signed = v => (v < 0 ? "−" : "+") + num(Math.abs(v));
+const day = d => d.slice(8, 10) + "." + d.slice(5, 7);
+// the four metrics of a version or a hypothesis: organic = 150 official prompts, synthetic = held-out texts of the pool
+const ORGANIC = ["accuracy-organic-cv3", "logloss-organic-cv3"], HOLD = ["accuracy-synthetic-hold", "logloss-synthetic-hold"];
+const fine = x => (x < 0 ? "−" : "+") + Math.abs(x).toFixed(3);
+const change = (x, low) => (low ? fine(x) : signed(x)).replace(/^[+−](0\.0+)$/, "$1");
+const noHold = x => x.held?.held_reason ? "Не считали: " + x.held.held_reason + "."
+  : x.held?.held_partial ? "По всем этажам ещё не досчитано." : "Не считали.";
+const holdValue = (x, low) => {                 // the metric itself as text, null if not counted
+  const value = x.held?.[low ? "held_logloss" : "held_score"];
+  return has(value) ? (low ? value.toFixed(3) : percent(value)) : null;
+};
+const holdGain = (x, low) => {                  // the change of the metric, for log loss the file has the decrease; null if nothing to compare with
+  const gain = x.held?.[low ? "held_logloss_gain" : "held_gain"];
+  return has(gain) ? (low ? -gain : gain) : null;
+};
+function holdLines(x) {
+  return [false, true].map(low => {             // an old row may have only the change: it then stands in place of the value
+    const value = holdValue(x, low), gain = holdGain(x, low), name = HOLD[+low];
+    if (value === null) return tipLine(null, gain === null ? "—" : change(gain, low), name);
+    return tipLine(null, value, gain === null ? name : `${name} (${change(gain, low)})`);
+  });
+}
+function versionLines(v) {
+  const number = numbers(), i = versions.indexOf(v);
+  return [...["score", "logloss"].map((field, k) => {
+    if (!has(v[field])) return tipLine(null, "—", ORGANIC[k]);
+    const before = versions.slice(0, i).findLast((u, n) => has(u[field]) && number[n] !== null);
+    const gain = k ? v.logloss_gain : v.gain;
+    const delta = has(gain) ? (k ? -gain : gain) : before ? v[field] - before[field] : null;
+    return tipLine(k ? null : "var(--valid)", k ? v[field].toFixed(3) : percent(v[field]),
+      ORGANIC[k] + (before ? ` (${change(delta, k)})` : ""));
+  }), ...holdLines(v)];
+}
+// the number of a version is its place among the ones not dropped; a dropped one (a failed hypothesis) has none
+const numbers = () => { let n = 0; return versions.map(v => v.dropped ? null : n++); };
+const kept = () => { const n = numbers(); return versions.map((v, i) => [v, n[i]]).filter(([v]) => !v.dropped); };
+
+function el(tag, text, cls) {
+  const e = document.createElement(tag);
+  if (text !== undefined) e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+}
+
+function shape(parent, tag, attrs, text) {
+  const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  parent.append(e);
+  return e;
+}
+
+// Every tooltip of the page: a heading, then short lines a person reads at a glance (CLAUDE.md, «Подсказки»).
+const hint = (node, ...lines) => { node.dataset.tip = lines.filter(Boolean).join("\n"); return node; };
+let hinted = null;
+document.addEventListener("pointerover", e => {
+  const node = e.target.closest?.("[data-tip]");
+  if (node === hinted) return;
+  if (hinted) hide();
+  hinted = node ?? null;
+  if (!node) return;
+  const at = node.getBoundingClientRect();
+  fillTip(...node.dataset.tip.split("\n"));
+  placeTip(node, e.clientX - at.left, e.clientY - at.top);
+});
+
+function fillTip(head, ...lines) {
+  tip.replaceChildren(el("b", head), ...lines.filter(Boolean).map(l => {
+    const d = el("div");
+    d.append(l);
+    return d;
+  }));
+}
+
+function tipLine(color, value, rest) {     // a number of the chart with the colour of its line
+  const d = document.createDocumentFragment();
+  if (color) d.append(Object.assign(el("i"), {style: `background:${color}`}));
+  d.append(el("b", value), rest ? " " + rest : "");
+  return d;
+}
+
+// no_validation: why the version has no validation, no_gain: why its validation has nothing to be compared with
+
+// sent and without a score of Kaggle yet: the version keeps its number, only its leaderboard cell says that it is being counted
+const pending = v => has(v.sent) && !has(v.leaderboard);
+
+const boardNote = v => !has(v.sent) ? (v.no_submission || "На Kaggle не отправляли.") : v.failed ? "Kaggle не смог её посчитать." : has(v.leaderboard) ? "" : "Kaggle ещё считает.";
+
+// took: hours of counting, [at least, at most]. A narrow interval is a measurement, a wide one a limit.
+const measured = v => v.took && v.took[1] - v.took[0] <= 0.25;
+function duration(v) {                      // [text of the cell, lines of its tooltip]
+  const s = v.submit, most = v.took?.[1];
+  if (measured(v)) return [num(most), "Замер", v.waited ? "От начала счёта на Kaggle; ожидание в очереди вычтено." : "От отправки до оценки на Kaggle."];
+  if (most && (!s || s.hours > most)) return ["≤" + num(Math.ceil(most * 10) / 10), "Не дольше этого", "Точное время оценки не записалось."];
+  if (!s) return ["—", "Времени нет", has(v.leaderboard) ? "Оно не записалось." : boardNote(v)];
+  return [s.hours < 0.1 ? "<0.1" : "≈" + num(s.hours), "Расчёт", `Пробный запуск, пересчитанный на ${s.texts} текстов.`];
+}
+
+// submissions of no version (loop/submissions.json) as rows of the table, each over the last version sent before it
+function unnumbered() {
+  const at = v => v.sent_at ?? new Date((v.sent ?? v.date) + "T00:00").getTime() / 1000;
+  return (state?.unnumbered ?? []).map(r => {
+    const date = new Date(r.at * 1000).toLocaleDateString("sv");         // 2026-12-30
+    return {date, sent: date, sent_at: r.at, changes: [r.title], leaderboard: r.score, took: r.took, waited: r.waited, failed: r.state === "ошибка", loose: true,
+      no_validation: "Не считали: это отправка на лидерборд без своей проверки.", place: versions.findLastIndex(v => at(v) <= r.at)};
+  }).sort((a, b) => a.sent_at - b.sent_at);
+}
+
+let waiting = [];                           // [cell, its version]: how long Kaggle has been counting it is said anew at every reading
+function tellWaiting() {
+  waiting.forEach(([cell, v]) => hint(cell, v.failed ? "Ошибка на лидерборде" : "Считается на лидерборде",
+    `Отправлена ${day(v.sent)}${v.sent_at ? " в " + clock(v.sent_at) : ""}.`,
+    v.failed ? boardNote(v) : v.sent_at ? `Прошло ${lasting(Date.now() / 1000 - v.sent_at)}.` : ""));
+}
+
+let tableRow = [];
+function fillVersions() {
+  rows.replaceChildren();
+  waiting = [];
+  const number = numbers(), others = unnumbered(), under = place => others.filter(u => u.place === place).forEach(u => versionRow(u, place + 1));
+  under(-1);
+  tableRow = versions.map((v, i) => {
+    const tr = versionRow(v, i, number[i]);
+    under(i);
+    return tr;
+  });
+  tellWaiting();
+}
+
+function versionRow(v, i, number) {         // i: how many versions stand before it
+  const tr = el("tr", undefined, v.dropped ? "dropped" : ""), name = el("td", v.dropped || v.loose ? "—" : "v" + number), changes = el("td");
+  name.append(el("small", day(v.date)));
+  v.changes.forEach(c => changes.append(el("p", c)));
+  if (v.dropped) changes.append(el("p", v.dropped, "why"));
+  const cells = ["score", "logloss", "leaderboard"].map(field => {
+    // log loss is not a percent and the smaller the better
+    const low = field === "logloss", text_of = x => low ? x.toFixed(3) : percent(x);
+    const cell = el("td", has(v[field]) ? text_of(v[field]) : field === "leaderboard" ? (pending(v) ? "" : "—") : "—", "num");
+    if (field !== "leaderboard" && (v.no_validation || v.no_gain)) hint(cell, ORGANIC[+low], v.no_validation ?? v.no_gain);
+    if (field === "leaderboard" && !has(v.leaderboard) && !has(v.sent)) hint(cell, "Лидерборд", boardNote(v));
+    if (field === "leaderboard" && has(v.sent)) hint(cell, "Отправлена " + day(v.sent), v.loose ? "Номера нет: версией её не записали." : "");
+    if (field === "leaderboard" && pending(v)) {
+      const chip = el("span", v.failed ? "ошибка" : "считается", "chip");
+      chip.style.setProperty("--c", v.failed ? "var(--bad)" : "var(--board)");
+      cell.append(chip);
+      waiting.push([cell, v]);
+      return cell;
+    }
+    if (!has(v[field])) { cell.classList.add("none"); cell.style.color = "var(--ink-2)"; return cell; }
+    // the last version that has this score; a failed hypothesis is compared with what it was built on
+    const before = versions.slice(0, i).findLast(u => has(u[field]) && (v.dropped || !u.dropped));
+    const measuredGain = field === "leaderboard" ? null : low ? v.logloss_gain : v.gain;
+    const error = field === "leaderboard" ? null : low ? v.logloss_gain_se : v.gain_se;
+    const delta = has(measuredGain) ? (low ? -measuredGain : measuredGain) : before ? v[field] - before[field] : null;
+    if (has(measuredGain) && has(error)) {
+      const digits = low ? 4 : 3, sign = delta < 0 ? "−" : "+";
+      hint(cell, low ? "Log loss" : "Точность",
+        `Изменение к предыдущей версии ${sign}${Math.abs(delta).toFixed(digits)} ± ${error.toFixed(digits)}${low ? "" : " п."}`);
+    }
+    const change = x => low ? (x < 0 ? "−" : "+") + Math.abs(x).toFixed(3) : signed(x);
+    const zero = change(0), text = delta === null ? "" : change(delta).replace(zero, zero.slice(1)).replace("−" + zero.slice(1), zero.slice(1));
+    const gain = el("small", text && `(${text})`, "gain");   // empty too: keeps the scores in line
+    if (low) gain.style.minWidth = "62px";
+    if ((low ? -delta : delta) > 0 && text !== zero.slice(1) && !v.dropped) gain.style.color = "var(--good)";
+    cell.append(gain);
+    return cell;
+  });
+  const held = [false, true].map(low => {
+    const value = holdValue(v, low), gain = holdGain(v, low), none = value === null && gain === null;
+    const cell = hint(el("td", undefined, "num"), HOLD[+low], none ? noHold(v) : "");
+    if (none) {
+      cell.append("—");
+    }
+    else {
+      if (value !== null) cell.append(value);
+      const text = gain === null ? "" : change(gain, low), small = el("small", text && `(${text})`, "gain");   // empty too: keeps the values in line
+      if (low) small.style.minWidth = "62px";
+      if ((low ? -gain : gain) > 0 && /[+−]/.test(text) && !v.dropped) small.style.color = "var(--good)";
+      cell.append(small);
+    }
+    if (!cell.dataset.tip.includes("\n")) delete cell.dataset.tip;
+    return cell;
+  });
+  const [hours, ...how] = duration(v), time = hint(el("td", hours, "num"), ...how);
+  if (hours === "—") time.style.color = "var(--ink-2)";
+  tr.append(name, changes, cells[0], cells[1], ...held, cells[2], time);
+  rows.prepend(tr);
+  return tr;
+}
+
+// medal borders of the public leaderboard until the live data come; the fresh ones are state.medals (loop/medals.py)
+let MEDALS = {"date": "2026-12-28", "teams": 11826, "top": 86.6, "gold": 81.9, "silver": 77.9, "bronze": 77.5};
+
+function draw() {
+  document.getElementById("medal-date").textContent = MEDALS.date.slice(8, 10) + "." + MEDALS.date.slice(5, 7);
+  plot.querySelector("svg")?.remove();
+  hide();
+  const W = plot.clientWidth, H = plot.clientHeight, left = 58, right = 34, top = 24, bottom = 46;
+  const svg = shape(plot, "svg", {width: W, height: H, role: "img", "aria-label": "Качество версий модели"});
+  const shown = kept(), last = shown.length - 1;
+  if (last < 0) return;
+  const low = v => v.score - 1.96 * v.se, high = v => v.score + 1.96 * v.se;
+  const valid = shown.map(([v], i) => [v, i]).filter(([v]) => has(v.score));       // a version may have no validation, only the leaderboard
+  const all = [...valid.flatMap(([v]) => [low(v), high(v)]), ...shown.map(([v]) => v.leaderboard).filter(has), MEDALS.top, MEDALS.bronze];
+  box("valid-legend").style.display = valid.length ? "" : "none";
+  const step = Math.max(...all) - Math.min(...all) > 50 ? 10 : 5;
+  const y0 = Math.floor(Math.min(...all) / step) * step, y1 = Math.ceil(Math.max(...all) / step) * step;
+  const x = i => last ? left + 20 + (W - left - right - 20) * i / last : (left + W - right) / 2;
+  const y = v => H - bottom - (H - top - bottom) * (v - y0) / (y1 - y0);
+
+  for (let t = y0; t <= y1; t += step) {
+    shape(svg, "line", {x1: left, x2: W - right + 14, y1: y(t), y2: y(t), stroke: t === y0 ? "var(--axis)" : "var(--grid)"});
+    shape(svg, "text", {x: left - 8, y: y(t) + 4, "text-anchor": "end"}, t + "%");
+  }
+  const every = Math.ceil(shown.length * 34 / (W - left - right));
+  shown.forEach(([, number], i) => {
+    if (i % every === 0) shape(svg, "text", {x: x(i), y: H - bottom + 19, "text-anchor": "middle"}, "v" + number);
+  });
+  shape(svg, "text", {x: (left + W - right) / 2, y: H - 6, "text-anchor": "middle"}, "версия");
+  shape(svg, "text", {transform: `translate(13 ${(top + H - bottom) / 2}) rotate(-90)`, "text-anchor": "middle"},
+    "balanced accuracy");
+
+  const near = y(MEDALS.bronze) - y(MEDALS.silver);        // the two names stand in one line under both borders, if these are close, and below the circles of our scores
+  [["top", "первое место", "#2fb170", -6, 0], ["gold", "золото", "#d9a21b", -3, 0], ["silver", "серебро", "#c4c8cd", near < 18 ? near + 25 : 16, 100], ["bronze", "бронза", "#c07a45", near < 18 ? 25 : 16, 0]]
+    .forEach(([k, name, color, dy, at]) => {
+      shape(svg, "line", {x1: left, x2: W - right + 14, y1: y(MEDALS[k]), y2: y(MEDALS[k]), stroke: color,
+        "stroke-width": 1.5, "stroke-dasharray": "6 4"});
+      shape(svg, "text", {x: left + 6 + at, y: y(MEDALS[k]) + dy, fill: color, style: `fill:${color}`},
+        `${name} ${percent(MEDALS[k])}`);
+    });
+  const band = [...valid.map(([v, i]) => [x(i), y(high(v))]), ...valid.map(([v, i]) => [x(i), y(low(v))]).reverse()];
+  shape(svg, "polygon", {points: band.join(" "), fill: "var(--valid)", opacity: 0.18});
+  if (valid.length === 1) shape(svg, "line", {x1: x(valid[0][1]), x2: x(valid[0][1]), y1: y(high(valid[0][0])), y2: y(low(valid[0][0])), stroke: "var(--valid)", "stroke-width": 10, opacity: 0.35});
+  const cross = shape(svg, "line", {y1: top, y2: H - bottom, stroke: "var(--axis)", visibility: "hidden"});
+
+  function series(field, color, joined = true) {
+    const points = shown.map(([v], i) => [v[field], i]).filter(([score]) => has(score)).map(([score, i]) => [x(i), y(score)]);
+    if (joined) shape(svg, "polyline", {points: points.join(" "), fill: "none", stroke: color, "stroke-width": 2,
+      "stroke-linejoin": "round"});
+    points.forEach(([cx, cy]) => shape(svg, "circle", joined ? {cx, cy, r: 5, fill: color, stroke: "var(--panel)", "stroke-width": 2}
+      : {cx, cy, r: 7, fill: "none", stroke: color, "stroke-width": 2.5}));   // a ring: the dot under it stays visible
+  }
+  series("score", "var(--valid)");
+  series("leaderboard", "var(--board)", false);
+  if (valid.length) {
+    const [v, i] = valid.at(-1);
+    shape(svg, "text", {x: x(i) + (i ? 20 : last ? -8 : 0), y: y(high(v)) - 9, "text-anchor": i ? "end" : last ? "start" : "middle", class: "value"},
+      "accuracy-organic-cv3 " + percent(v.score));
+  }
+  const sent = shown.findLastIndex(([v]) => has(v.leaderboard));       // the last real score is named too
+  if (sent >= 0) shape(svg, "text", {x: x(sent) + (sent ? 12 : -8), y: y(shown[sent][0].leaderboard) - 12, "text-anchor": sent ? "end" : "start", class: "value"},
+    "лидерборд " + percent(shown[sent][0].leaderboard));
+
+  const width = last ? (x(last) - x(0)) / last : W;
+  shown.forEach(([v, number], i) => {
+    const hit = shape(svg, "rect", {x: x(i) - width / 2, y: top, width, height: H - top - bottom, class: "hit", tabindex: 0,
+      "aria-label": `v${number}: ` + (has(v.score) ? `accuracy-organic-cv3 ${percent(v.score)}` : "accuracy-organic-cv3 не считали")});
+    const scores = [v.score, v.leaderboard].filter(has), on = () => {
+      cross.setAttribute("x1", x(i));
+      cross.setAttribute("x2", x(i));
+      cross.setAttribute("visibility", "visible");
+      show(v, number, versions.indexOf(v), x(i), scores.length ? y(Math.max(...scores)) : (top + H - bottom) / 2);
+    };
+    const off = () => { cross.setAttribute("visibility", "hidden"); hide(); };
+    hit.addEventListener("pointerenter", on);
+    hit.addEventListener("focus", on);
+    hit.addEventListener("pointerleave", off);
+    hit.addEventListener("blur", off);
+  });
+}
+
+function placeTip(box, px, py) {
+  const at = box.getBoundingClientRect(), x = at.left + px, y = at.top + py;
+  tip.style.display = "block";
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  tip.style.left = Math.max(4, x + 14 + w > innerWidth ? x - 14 - w : x + 14) + "px";
+  tip.style.top = Math.max(4, Math.min(y - h / 2, innerHeight - h - 4)) + "px";
+}
+
+function show(v, number, i, px, py) {
+  fillTip("v" + number, has(v.leaderboard) ? tipLine("var(--board)", percent(v.leaderboard), "лидерборд") : boardNote(v),
+    ...versionLines(v), v.no_validation ?? "");
+  placeTip(plot, px, py);
+  tableRow.forEach((r, k) => r.classList.toggle("on", k === i));
+}
+
+function hide() {
+  tip.style.display = "none";
+  tableRow.forEach(r => r.classList.remove("on"));
+}
+
+// ---- how the 9 hours of a submission are spent: the field "submit" of a version, written by loop/submit_time.py
+
+const MODELS = {first: ["Qwen 9B и BERT", "#9887ef"], flash: ["GLM-5.3-Flash", "#d28e05"], glm53: ["GLM-5.3", "#338ced"], qwen27: ["Qwen 27B", "#199e70"]};
+const LANES = {card1: "Карта 1", card2: "Карта 2", cpu: "Процессор", disk: "Диск", all: "Расчёт"};
+const MODES = {
+  both: "Обе карты считают сразу, у каждой своя половина текстов.",
+  turns: "Карты считают по очереди: пока одна занята, другая ждёт.",
+  along: "Процессор работает одновременно с картами.",
+  ahead: "Диск заранее читает следующую часть, пока карты считают.",
+  load: "Модель загружается с диска, карты в это время ждут."};
+
+function submitted() {                      // the entry whose submission is shown: the present model, or the last one with a record
+  const best = state?.champion?.version ?? kept().at(-1)?.[1], found = numbers().indexOf(best);
+  return versions[found]?.submit ? found : versions.findLastIndex(v => v.submit && !v.dropped);
+}
+
+function presentHours() {                   // of the submission now: by its record of stages, or measured on Kaggle for the last version
+  const v = kept().map(([v]) => v).findLast(measured);
+  return versions[submitted()]?.submit?.hours ?? (v && (v.took[0] + v.took[1]) / 2);
+}
+
+function drawSubmit() {
+  const at = submitted(), root = box("submit"), chart = box("lanes");
+  root.replaceChildren();
+  chart.replaceChildren();
+  if (at < 0) return root.append(el("p", "Ещё не замеряли.", "empty"));
+  const s = versions[at].submit, of = key => s.stages.find(x => x.key === key)?.hours ?? 0;
+  const spent = {flash: of("flash"), glm53: of("glm53"), qwen27: of("qwen27")};
+  spent.first = s.hours - spent.flash - spent.glm53 - spent.qwen27;
+  const legend = el("div", undefined, "legend"), used = Object.keys(MODELS).filter(k => spent[k] >= 0.05);
+  used.forEach(k => {
+    const item = el("span"), dot = el("i");
+    dot.style.background = MODELS[k][1];
+    item.append(dot, `${MODELS[k][0]} ${num(spent[k])} ч`);
+    legend.append(item);
+  });
+  root.append(stat(`${num(s.hours)} из ${s.limit} ч`, "расчёт для v" + numbers()[at], s.hours > s.limit ? "due" : ""), legend);
+
+  let blocks = s.lanes, from = 0;           // an old record has no lanes: its steps went one after another
+  if (!blocks) blocks = used.map(key => ({lane: "all", key, start: from, end: from += spent[key], mode: null}));
+  const lanes = Object.keys(LANES).filter(l => blocks.some(b => b.lane === l));
+  const W = chart.clientWidth, left = 78, right = 14, gap = 10, bottom = 24;
+  const high = Math.max(24, Math.min(54, Math.floor((chart.clientHeight - bottom) / lanes.length) - gap)), H = lanes.length * (high + gap) + bottom;
+  const x = h => left + (W - left - right) * h / Math.max(s.limit, s.hours), top = lane => lanes.indexOf(lane) * (high + gap);
+  const svg = shape(chart, "svg", {width: W, height: H, role: "img", "aria-label": "Чем заняты карты, процессор и диск по часам сабмита"});
+  const defs = shape(svg, "defs", {});
+  used.forEach(k => ["card1", "card2"].forEach((lane, i) => {     // by turns: stripes of one card fall between the stripes of the other
+    const pattern = shape(defs, "pattern", {id: `${k}-${lane}`, width: 12, height: high, patternUnits: "userSpaceOnUse"});
+    shape(pattern, "rect", {x: 6 * i, width: 6, height: high, fill: MODELS[k][1]});
+  }));
+  for (let h = 0; h <= s.limit; h++) {
+    const last = h === s.limit;
+    shape(svg, "line", {x1: x(h), x2: x(h), y1: 0, y2: H - bottom, stroke: last ? "var(--bad)" : "var(--grid)", "stroke-width": last ? 2 : 1});
+    shape(svg, "text", {x: x(h), y: H - 6, "text-anchor": last ? "end" : "middle", dx: last ? 8 : 0}, last ? h + " ч" : h);
+  }
+  lanes.forEach(l => shape(svg, "text", {x: 0, y: top(l) + high / 2 + 5, class: "lane"}, LANES[l]));
+  const whole = {};                         // the parts of one model on one lane share a tooltip: the parts are thin
+  blocks.forEach(b => {
+    shape(svg, "rect", {x: x(b.start), y: top(b.lane), width: Math.max(2, x(b.end) - x(b.start) - 1), height: high, rx: b.end - b.start > 0.1 ? 3 : 0,
+      fill: b.mode === "turns" ? `url(#${b.key}-${b.lane})` : MODELS[b.key][1]});
+    const w = whole[[b.lane, b.key, b.mode]] ??= {...b};
+    w.end = Math.max(w.end, b.end);
+  });
+  Object.values(whole).forEach(b => hint(shape(svg, "rect", {x: x(b.start) - 2, y: top(b.lane), width: x(b.end) - x(b.start) + 4, height: high, class: "hit"}),
+    MODELS[b.key][0], `С ${num(b.start)} до ${num(b.end)} ч`, MODES[b.mode]));
+}
+
+// ---- live part: live/state.js is written by the sensor (loop/board.py) and reread without reloading the page
+
+const REREAD = 15, OLD = 600;               // seconds
+const KINDS = {
+  accepted: ["принята", "--good"], same: ["без улучшения", "--same"], worse: ["хуже", "--bad"], raw: ["не отлажена", "--raw"],
+  in_stack: ["в стопке", "--warn"], recount: ["пересчёт", "--ink"],
+  speed: ["ускорение, ещё не в сабмите", "--valid"]};
+const box = id => document.getElementById(id);
+const clock = t => new Date(t * 1000).toLocaleTimeString("ru", {hour: "2-digit", minute: "2-digit"});
+const moment = t => (Date.now() / 1000 - t > 72000 ? new Date(t * 1000).toLocaleDateString("ru", {day: "2-digit", month: "2-digit"})
+  + " " : "") + clock(t);
+let state = null, drawn = "", shown = {}, picked = -1, spots = [];
+
+function lasting(seconds) {
+  const m = Math.max(0, Math.floor(seconds / 60));
+  if (m < 1) return "<1 мин";
+  return m < 60 ? `${m} мин` : `${Math.floor(m / 60)} ч ${String(m % 60).padStart(2, "0")} мин`;
+}
+
+function stat(value, label, cls = "") {
+  const d = el("div", undefined, "stat " + cls);
+  d.append(el("b", value), el("small", label));
+  return d;
+}
+
+function rent() {                           // what the rented cards cost and for how long the account pays them
+  const w = state.wallet;
+  if (!w) return [];
+  const read = new Date(w.at * 1000).toLocaleDateString("ru", {weekday: "short"}) + " " + clock(w.at);
+  const prices = w.cards.map(c => `${c.name}: $${c.price.toFixed(2)}`), half = Math.ceil(prices.length / 2);        // two lines however many cards, the third for the disks
+  return [hint(stat(`$${w.hour.toFixed(2)}`, "аренда в час"), "Аренда в час", ...[prices.slice(0, half), prices.slice(half)].filter(l => l.length).map(l => l.join(", ")),
+      ...(w.disks ? [`Диски: $${w.disks.toFixed(2)}`] : [])),
+    hint(stat(w.hours === null ? "—" : `${w.hours} ч`, "хватит денег"), "Счёт Runpod", `$${w.left.toFixed(1)} на счёте.`, `Остаток прочитан ${read}.`, w.others?.length ? `${w.others.join(", ")} платим с другого счёта.` : "")];
+}
+
+function untilIdle() {                      // the shortest queue among our own cards: the longer, the better
+  const i = state.idle;
+  if (!i) return [];
+  return [hint(stat(i.hours < 0.1 ? "0 ч" : `${whole(i.hours)} ч`, "запас работы"), "Когда опустеет первая карта", ...i.all.slice(0, 3).map(c => `${c.name}: ${whole(c.hours)} ч.`))];
+}
+
+function showCycle(old) {
+  const c = state?.cycle, name = frozen ? "заморожен" : !state ? "нет данных" : old ? "неизвестно" : c.state;
+  const color = {работает: "--good", завис: "--bad"}[name] ?? "--same";
+  const head = el("div"), dot = el("i"), words = el("div");
+  head.id = "state";
+  dot.style.background = `var(${color})`;
+  const why = frozen ? "с " + frozen : !state ? "датчик ещё не запускали: loop/board.sh start"
+    : old ? "датчик молчит, ниже последние известные числа"
+    : name === "работает" ? "" : c.note || (c.last ? "последняя активность " + moment(c.last) : "цикл ещё не запускали");
+  words.append(el("b", "Цикл: " + name), ...(why ? [el("small", why)] : []));
+  head.append(dot, words);
+  box("cycle").replaceChildren(head);
+  if (!state) return;
+  const n = state.counts, m = state.champion, version = m && kept().find(([, number]) => number === m.version), v = version?.[0];
+  const of = m && m.version !== null ? ", v" + m.version : "";
+  const sent = kept().filter(([w]) => has(w.leaderboard)).at(-1);       // the newest version with a score of Kaggle, its number beside it
+  const group = (...tiles) => { const g = el("div", undefined, "group"); g.append(...tiles); if (tiles.length) box("cycle").append(g); };
+  const score = v?.score ?? m?.score;
+  group(...(!m ? [stat("—", "модели ещё нет")] : [
+    hint(stat(has(score) ? percent(score) : "—", ORGANIC[0] + of), ORGANIC[0] + of, v?.no_validation),
+    hint(stat(sent ? percent(sent[0].leaderboard) : "—", "лидерборд" + (sent ? ", v" + sent[1] : "")), "Лидерборд" + (sent ? ", v" + sent[1] : ""),
+      sent ? "Настоящий балл на Kaggle." : "Ещё ничего не отправляли.", sent && sent[1] !== m.version ? `У v${m.version} балла на Kaggle пока нет.` : "")]));
+  group(hint(stat(n.ideas, "придумано"), "Все гипотезы", "В очереди, считаются, проверены и отложены, каждая один раз.", "Снятые до проверки и технические расчёты не входят."), stat(n.queue, "в очереди"),
+    ...(frozen ? [] : [hint(stat(n.running, "считается"), "Считается", "Технические расчёты не входят.", "Они видны на ленте видеокарт.")]),
+    hint(stat(n.checks, "проверено"), "Проверено", "Проверенные на других текстах входят, но на графике их нет."),
+    hint(stat(n.accepted, "принято"), "Принято", "Улучшили точность, время сабмита или валидацию.", "Не все уже вошли в модель."));
+  if (!frozen) {
+    group(...rent(), ...power(), ...untilIdle(), ...backlogLength());
+    group(submissions());
+    group(...quotas());
+  }
+  if (state.trouble.length) box("cycle").append(el("small", state.trouble.join("; "), "note"));
+}
+
+function ourPower() {                       // TF of the cards that work for us, without Kaggle and the cards about to be given back
+  const lanes = (state.lanes ?? []).filter(c => c.res !== "tpu" && c.res !== "t4" && !c.leaving && !c.trial && speedOf(c.res));
+  return {total: lanes.reduce((s, c) => s + speedOf(c.res), 0), lanes};
+}
+
+function power() {
+  const p = ourPower();
+  if (!p.total) return [];
+  return [hint(stat(`${Math.round(p.total)} TF`, "мощность без Kaggle"), "Мощность наших машин", "Триллионы операций в секунду по паспорту.", `Машин: ${p.lanes.length}.`)];
+}
+
+function backlogLength() {                  // the work left in the whole queue, at the speed of our own machines
+  const p = ourPower(), list = [...state.work ?? [], ...state.queue ?? []];
+  if (!p.total || !list.length) return [];
+  const q = queueSum(list), left = Math.max(0, q.all - q.done), hours = left / p.total;
+  return [hint(stat(hours > 48 ? `${(hours / 24).toFixed(1)} дн` : `${whole(hours)} ч`, "длина очереди"), "Если считать всё на своих", `Осталось ${opsText(left)} TF.`, `Мощность ${Math.round(p.total)} TF.`, "Расчёты для Kaggle тоже входят.")];
+}
+
+const kaggleLate = () => Date.now() / 1000 - state.kaggle.at > 1200;
+
+const kaggleNote = () => kaggleLate() ? "Kaggle не отвечает, данные от " + moment(state.kaggle.at) + "." : "";
+
+function submissions() {                    // a lamp for every submission of the day, they go out from the right
+  const s = state.kaggle?.submissions;
+  if (!s) return stat("—", "сабмиты на сегодня");
+  const d = el("div", undefined, "stat" + (kaggleLate() ? " old" : "")), lamps = el("div", undefined, "lamps");
+  for (let i = 0; i < s.total; i++) lamps.append(el("i", undefined, i < s.left ? "on" : ""));
+  d.append(lamps, el("small", "сабмиты на сегодня"));
+  return hint(d, `Осталось ${s.left} из ${s.total}`, `Новые появятся в ${clock(s.refresh)}.`, kaggleNote());
+}
+
+function quotas() {
+  const k = state.kaggle;
+  if (!k) return [stat("—", "Kaggle ещё не ответил")];
+  return [["gpu", "Kaggle T4 ×2"], ["tpu", "Kaggle TPU"]].map(([kind, label]) => {
+    const q = k.quota[kind];
+    if (!q) return stat("—", `${label}: нет данных`);
+    const own = kind === "gpu" ? state.t4 : null;        // T4 also counts our runs the Kaggle counter has not seen yet
+    const reserved = own?.reserved ?? q.reserved, left = own?.left ?? Math.max(0, q.total - q.used - reserved), bar = el("div", undefined, "bar"), fill = el("i");
+    const d = stat(`${Math.round(left)} из ${Math.round(q.total)} ч`, label, kaggleLate() ? "old" : "");
+    fill.style.width = 100 * Math.min(q.total, left) / q.total + "%";
+    bar.append(fill);
+    d.append(bar);
+    return hint(d, `Осталось ${num(left)} ч`,
+      reserved ? `Бронь ${num(reserved)} ч.` : "",
+      `Новая неделя начнётся ${new Date(k.refresh * 1000).toLocaleDateString("ru", {day: "numeric", month: "long"})}.`, kaggleNote());
+  });
+}
+
+const gainText = (gain, base, borrowed) => signed(gain).replace(/^[+−]0.0$/, "0.0") + (borrowed ? " поверх похожего решения" : base ? " к " + base : "");
+
+// ---- cards, tokens and the tables of hypotheses: the numbers come from loop/cards.py and loop/tokens.py
+
+const RES = {home: "#2fb170", node: "#2fb170", cpu: "#2fb170", tpu: "#338ced", t4: "#338ced"};      // green is free, blue is Kaggle
+const colorOf = res => RES[res] ?? (state.lent?.includes(res) ? "#2fb170" : "#e3b024");    // cards change under the keys rent…: the price tells, 0 is green, a paid rent is yellow
+const WAITS = "#8b929a";                    // the bar of a check nobody computes: it has no machine yet
+const placeName = res => state.cards[res] ?? {tpu: "Kaggle TPU", t4: "Kaggle T4", cpu: "процессор", rent4: "рабочий сервер", home: "своя карта"}[res] ?? (res?.startsWith("rent") ? "аренда" : undefined);
+const whole = v => String(Math.round(v * 10) / 10);           // «5», «0.5»
+const joined = text => text.replace(/(GPT|GLM)-/g, "$1\u2011");         // the name of a model does not break
+const when = t => new Date(t * 1000).toLocaleDateString("ru", {weekday: "short"}) + " " + clock(t);
+
+function table(heads, body) {
+  const t = el("table"), top = el("thead"), row = el("tr"), rest = el("tbody");
+  heads.forEach(([text, cls]) => row.append(el("th", text, cls)));
+  top.append(row);
+  rest.append(...body);
+  t.append(top, rest);
+  return t;
+}
+
+function strip(total, parts) {              // a bar of hours: [hours, colour, look] one after another
+  const root = el("div", undefined, "line");
+  parts.filter(p => p[0] > 0).forEach(([h, color, look]) => {
+    const i = el("i", undefined, look || "");
+    i.style.width = 100 * h / total + "%";
+    i.style.background = i.style.borderColor = color;
+    root.append(i);
+  });
+  return root;
+}
+
+function pair(label, bar, cls = "") {      // a number and its bar on one line
+  const root = el("div", undefined, "pair " + cls), text = el("span");
+  text.append(...label);
+  root.append(text, bar);
+  return root;
+}
+
+const pen = document.createElement("canvas").getContext("2d");
+function wrapped(text, room, most) {        // the lines of a text that fits into the room, null if it does not
+  const lines = [""];
+  for (const word of text.split(" ")) {
+    const longer = (lines.at(-1) + " " + word).trim();
+    if (pen.measureText(longer).width <= room) lines[lines.length - 1] = longer;
+    else if (lines.length === most || !lines[0] || pen.measureText(word).width > room) return null;
+    else lines.push(word);
+  }
+  return lines;
+}
+
+function drawLine() {                       // every card is a lane: what it computes, then what waits for it; the width is hours
+  const root = box("line");
+  // the server shows hypotheses only. A card shows all that holds it, or it would look free while it computes, but not the services
+  const told = (w, res) => w.key || w.of || res !== "node" && !/^(Служба|Вспомогательный)/.test(w.name);
+  const all = (state?.lanes ?? []).map(c => ({...c, work: c.work.filter(w => told(w, c.res))}));
+  root.replaceChildren();
+  if (!all.length) return root.append(el("p", "Нет данных.", "empty"));
+  const family = getComputedStyle(document.body).fontFamily;
+  pen.font = "15px " + family;              // as the names of the machines are written: the longest one must fit before the bars
+  const names = Math.ceil(Math.max(...all.map(c => pen.measureText(c.name).width)));
+  const now = state.at, full = root.clientWidth, narrow = full < 650, W = full - (narrow ? 0 : 150), left = narrow ? 0 : names + 34, more = narrow ? 48 : 236, ahead = narrow ? 8 : W < 1000 ? 12 : 14;
+  const back = Math.min(narrow ? 2 : 5, Math.max(narrow ? 0.5 : 1, ...all.flatMap(c => c.work.filter(w => w.on).map(w => w.done + (w.taken ?? 0)))));
+  // on the right of a wide page 150 px are kept for the power of the machine
+  const gap = 12, head = narrow ? 24 : 0, bottom = 26, edge = W - more, step = 17;
+  const x = h => left + (edge - left) * (Math.max(-back, Math.min(h, ahead)) + back) / (back + ahead);       // hours from now
+  pen.font = (narrow ? "13px " : "14px ") + family;
+  const bold = b => { pen.font = pen.font.replace(/^(bold |600 )?/, b?.on ? "600 " : ""); }, wide = text => pen.measureText(text).width;
+  const nameOf = b => joined(b.name).replace(/(Qwen|Gemma|GLM|GPT|BERT) (?=\d)/g, "$1\u00a0");
+  const gainOf = b => b.gain_text && b.gain_text !== "0 %" ? b.gain_text.replace(" ", "\u00a0") : "", hoursOf = b => b.hours ? whole(b.hours) + "\u00a0ч" : "";
+  const meta_ = b => [gainOf(b), hoursOf(b)].filter(Boolean).join(", "), label = b => nameOf(b) + (meta_(b) ? ": " + meta_(b) : "");
+  const outside = b => b.gain ? nameOf(b) + (hoursOf(b) ? ", " + hoursOf(b) : "") : label(b);       // the gain stands in the block
+  const fit = text => { while (text.length > 1 && wide(text) > W - left - 4) text = text.replace(/.…?$/u, "…"); return text; };      // the whole name is in the tooltip
+  const cutTo = (text, room) => {
+    if (wide(text) <= room) return text;
+    while (text && wide(text + "…") > room) text = text.replace(/.$/su, "");
+    return wide("…") <= room ? text + "…" : "";
+  };
+  const inside = (b, room) => {             // the name, then the gain and the hours; null if there is no room for the name and the gain
+    for (const most of [1, 2]) for (const meta of new Set([meta_(b), gainOf(b) || hoursOf(b)])) {
+      const name = wrapped(nameOf(b), room, most);
+      if (name && wide(meta) <= room) return meta ? [...name, meta] : name;
+    }
+    return null;
+  };
+
+  const numbered = new Map(queueList().filter(w => !w.on && !w.held).map((w, i) => [w.key, "№" + (i + 1)]));
+  const short = b => {                      // what a block too narrow for its name holds: the gain and the number in the queue
+    const gain = gainOf(b).replace(/\u00a0%$/, ""), no = b.on ? "" : numbered.get(b.key) ?? "";
+    return [gain, no].filter(Boolean);
+  };
+  const plan = all.map(c => {               // what each lane holds and where the names stand
+    const blocks = [
+      // the part received from another card is painted as done here: "taken" is its hours on this card
+      ...c.work.filter(w => w.on).map(w => ({...w, done: w.done + (w.taken ?? 0), hours: w.hours && w.hours + (w.taken ?? 0)})).map(w => ({...w, from: -w.done, to: Math.max(0.2, (w.hours ?? 0) - w.done)})).sort((a, b) => a.from - b.from),
+      ...[...c.work.filter(w => !w.on), ...c.next.map(n => ({...n, next: true}))].sort((a, b) => a.begin - b.begin).map(w => {   // two lists, one order of time
+        const queued = w.waiting && (c.res === "tpu" || c.res === "t4");
+        const from = Math.max(0, (w.begin - now) / 3600);
+        return {...w, queued, from, to: from + (w.hours ?? 1)};
+      })];
+    const far = b => b.from >= ahead || (b.to > ahead && (edge - x(b.from) < 70 || ahead - b.from < 0.6 * (b.to - b.from)));
+    const cut = blocks.findIndex(b => !b.queued && far(b));
+    const seen = blocks.filter((b, i) => b.queued || cut < 0 || i < cut);
+    const rest = cut < 0 ? [] : blocks.slice(cut).filter(b => !b.queued), rows = [];
+    for (const b of seen) {                 // what goes at once stands in rows of its own
+      const row = !b.queued && rows.find(r => !r.blocks[0].queued && r.blocks.at(-1).to <= b.from + 0.15);
+      if (row) row.blocks.push(b);
+      else rows.push({blocks: [b]});
+    }
+    if (!rows.length) rows.push({blocks: []});
+    let deep = 0;
+    rows.forEach((row, n) => {
+      let taken = left - 3;                 // a block is never narrower than its gain and number, the next ones step aside
+      row.blocks.forEach(b => {
+        bold(b);
+        if (b.queued) {
+          const font = pen.font;
+          pen.font = "14px " + family;
+          const end = rest.length && !n ? W - Math.ceil(wide(`ещё ${rest.length}`)) - 12 : W;
+          b.lines = [c.res === "tpu" ? "Ждёт очереди TPU" : "Ждёт очереди Kaggle", nameOf(b)].map(t => cutTo(t, end - left - 14));
+          const width = Math.ceil(Math.max(...b.lines.map(wide))) + 14;
+          b.a = Math.max(left, Math.min(x(0), end - width));
+          b.z = b.a + width;
+          b.start = b.a + 7;
+          pen.font = font;
+          return;
+        }
+        const small = short(b), least = small.length ? Math.ceil(Math.max(...small.map(wide))) + 8 : 4;
+        b.a = Math.max(x(b.from), taken + 3);
+        b.z = Math.max(x(b.to) - 3, b.a + least);
+        taken = b.z;
+        b.start = b.a + 7;
+        b.lines = inside(b, b.z - 3 - b.start);
+        b.small = !b.lines && small.length ? small : null;
+      });
+      // those pushed off the edge by the steps aside go on in the fade of the queue
+      while (row.blocks.length > 1 && row.blocks.at(-1).z > (narrow && rest.length ? W - 46 : W)) rest.unshift(row.blocks.pop());
+      bold();
+      // a block too narrow for its name: at the end of the row the name stands to the right, elsewhere under the row
+      const list = row.blocks, aside = from => outside(list[from]) + (list.length > from + 1 ? `, ещё ${list.length - from - 1}` : ""), ends = [];
+      let tail = list.length;
+      if (n || !rest.length) while (tail > 0 && !list[tail - 1].lines && !list[tail - 1].small) tail--;
+      while (tail < list.length && list.at(-1).z + 9 + wide(aside(tail)) >= W) tail++;
+      for (const b of list.slice(0, tail).filter(b => !b.lines && !b.small).reverse()) {      // from the right, so that no tick crosses a name
+        const text = fit(outside(b)), at = Math.max(left, Math.min(b.a + 9, W - wide(text) - 2)), end = at + wide(text) + 14;
+        const free = ends.findIndex(start => end <= start), line = free < 0 ? ends.length : free;
+        ends[line] = at;
+        b.under = {text, at, line};
+      }
+      Object.assign(row, {tail, aside: tail < list.length ? aside(tail) : "", top: deep, high: list.some(b => b.lines?.length > 2) ? 66 : 46});
+      row.full = row.high + 20 * ends.length;
+      deep += row.full + (n < rows.length - 1 ? 4 : 0);
+    });
+    return {rows, rest, deep, band: rows.at(-1).top + rows.at(-1).high, stop: c.end ? (c.end - now) / 3600 : Infinity};
+  });
+
+  let y = 0;
+  const tops = plan.map(p => { const at = y + head; y = at + p.deep + gap; return at; }), H = y + bottom;
+  const svg = shape(root, "svg", {width: full, height: H, role: "img", "aria-label": "Что считается на каждой машине и что ждёт за ним"});
+  const over = "paint-order: stroke; stroke: var(--panel); stroke-width: 6px; stroke-linejoin: round";      // the text covers the line it crosses
+  const put = (parent, lines, px, middle, cls = "job", style = "") => lines.forEach((t, i) =>
+    shape(parent, "text", {x: px, y: middle + 5 + step * (i - (lines.length - 1) / 2), class: cls, style}, t));
+  plan.forEach((p, i) =>                    // one band per machine, however much it computes at once; it is here as long as it is ours
+    shape(svg, "rect", {x: left, y: tops[i], width: (p.stop < ahead ? x(p.stop) : W) - left, height: p.band, rx: 6, fill: "var(--grid)", "fill-opacity": 0.45}));
+  const first = new Date(now * 1000);
+  first.setHours(Math.ceil((first.getHours() + 1) / 6) * 6, 0, 0, 0);
+  for (let t = first / 1000; (t - now) / 3600 <= ahead; t += 6 * 3600) {
+    const h = (t - now) / 3600, d = new Date(t * 1000);
+    if (x(h) - x(0) < 56) continue;
+    shape(svg, "line", {x1: x(h), x2: x(h), y1: 0, y2: H - bottom, stroke: "var(--grid)"});
+    shape(svg, "text", {x: x(h), y: H - 6, "text-anchor": "middle", class: "axis"}, d.getHours() ? clock(t) : d.toLocaleDateString("ru", {day: "2-digit", month: "2-digit"}));
+  }
+  (narrow ? plan.map((p, i) => [tops[i] - 3, tops[i] + p.deep + 3]) : [[0, H - bottom]]).forEach(([y1, y2]) =>
+    shape(svg, "line", {x1: x(0), x2: x(0), y1, y2, stroke: "var(--ink)", "stroke-width": 1.5}));
+  shape(svg, "text", {x: Math.max(x(0), 24), y: H - 6, "text-anchor": "middle", class: "axis", style: "fill: var(--ink)"}, "сейчас");
+
+  all.forEach((c, i) => {
+    const {rows, rest, stop, band} = plan[i], color = colorOf(c.res), middle = tops[i] + rows[0].high / 2;
+    const named = narrow ? tops[i] - 13 : tops[i] + band / 2;
+    shape(svg, "rect", {x: 0, y: named - 6, width: 12, height: 12, rx: 3, fill: color});
+    hint(shape(svg, "text", {x: 20, y: named + 5, class: "lane"}, c.name), c.name, ...c.tip);
+    if (c.speed) hint(shape(svg, "text", {x: full, y: named + 5, "text-anchor": "end", class: "speed"}, c.speed[0]), c.speed[0], ...c.speed[1]);
+    let free = left;                        // the right end of what is drawn in the first row
+    if (c.note) {
+      put(svg, [c.note], x(0) + 9, middle, "job idle");
+      free = x(0) + 9 + wide(c.note);
+    }
+    if (c.pause && wide(c.pause) + 18 < x(0) - left) put(svg, [c.pause], x(0) - 9 - wide(c.pause), middle, c.warn || (c.res.startsWith("rent") && !state.lent?.includes(c.res)) ? "end" : "job idle");       // nothing is computed, although something waits; red where it costs money
+    rows.forEach((row, n) => {
+      const top = tops[i] + row.top, end = parent => shape(parent, "line", {x1: x(stop), x2: x(stop), y1: top - 3, y2: top + row.high + 3, stroke: "var(--bad)", "stroke-width": 2});
+      if (stop < ahead) end(svg);
+      row.blocks.forEach((b, k) => {
+        const {a, z} = b, group = shape(svg, "g", {}), late = b.to > stop, unsure = late || (!b.on && b.waiting);
+        const goes = b.on && b.step && b.ready - b.step.end > 900;       // after its present step the hypothesis goes on: the tooltip tells it
+        let right = z;
+        shape(group, "rect", {x: a, y: top, width: z - a, height: row.high, rx: 6, fill: "var(--panel)"});
+        shape(group, "rect", {x: a + 0.5, y: top + 0.5, width: z - a - 1, height: row.high - 1, rx: 6, fill: color, "fill-opacity": b.on ? 0.34 : unsure ? 0.08 : 0.2,
+          stroke: color, "stroke-opacity": b.on ? 1 : 0.55, ...(unsure ? {"stroke-dasharray": "5 4"} : {})});
+        if (b.on && b.done) {               // the done part: a little brighter, with a bright strip along the bottom
+          const width = Math.min(z - a, Math.max(4, x(0) - a));
+          shape(group, "rect", {x: a, y: top, width, height: row.high, rx: 6, fill: color, "fill-opacity": 0.22});
+          shape(group, "rect", {x: a + 1, y: top + row.high - 6, width: Math.max(3, width - 1), height: 5, rx: 2.5, fill: color});
+        }
+        if (b.small) b.small.forEach((t, j) => shape(group, "text", {x: (a + z) / 2, y: top + row.high / 2 + 5 + step * (j - (b.small.length - 1) / 2) - (b.on ? 3 : 0), "text-anchor": "middle", class: b.on ? "job first" : "job"}, t));
+        if (late && x(stop) > a && x(stop) < z) end(group);
+        if (k >= row.tail) {
+          if (k === row.blocks.length - 1) {
+            put(group, [row.aside], z + 9, top + row.high / 2, "job", over);
+            right = z + 9 + wide(row.aside);
+          }
+        } else if (b.under) {
+          const line = top + row.high + 13 + 20 * b.under.line;
+          if (b.under.at > a + 8) shape(group, "path", {d: `M${a + 3} ${top + row.high + 1}V${line}h4`, fill: "none", stroke: color, "stroke-opacity": 0.8});
+          put(group, [b.under.text], b.under.at, line, "job", over);
+        } else if (!b.small) put(group, b.lines, b.start, top + row.high / 2 - (b.on ? 3 : 0), b.on ? "job first" : b.queued ? "job queued" : "job", late ? over : "");
+        if (!n) free = Math.max(free, right);
+        if (b.on && b.before && b.taken && !b.trouble && !(b.step?.first >= 5)) hint(group, joined(b.name), "Продолжает начатое на другой карте.",
+          b.hours ? `Готово ${Math.min(99, Math.round(100 * b.done / b.hours))}% всей работы.` : "", workEnd(b, c)[1]);       // both with "taken" already
+        else if (b.on && b.step && !b.trouble) hint(group, joined(b.name),
+          b.step.first >= 5 ? `Продолжает с ${b.step.first}%, не с нуля.` : `Прошло ${whole(b.done)} ч из ${whole(b.hours)} ч.`,
+          goes ? `Готово ${b.step.part}%, этот шаг до ${when(b.step.end)}.` : `Готово ${b.step.part}%.`,
+          goes && !late ? `Потом остальные шаги, до ${when(b.ready)}.` : workEnd(b, c)[1]);
+        else hint(group, joined(b.name), !b.on ? (b.hours ? `Займёт ${whole(b.hours)} ч.` : "Сколько часов, никто не оценил.")
+          : b.hours && b.done > b.hours ? `Пересидел оценку: ${whole(b.done)} ч вместо ${whole(b.hours)} ч.`
+          : b.hours ? `Прошло ${whole(b.done)} ч из ${whole(b.hours)} ч.` : `Прошло ${whole(b.done)} ч.`, workEnd(b, c)[1], b.on && b.trouble ? `Похоже, ${b.trouble}.` : "");
+      });
+    });
+    const says = `${c.warn ? c.warn + ", " : ""}аренда до ${clock(c.end)}`, after = Math.max(free, x(stop)) + 9;
+    if (stop < ahead && after + wide(says) + (rest.length ? more : 0) < W) {
+      put(svg, [says], after, middle, "end");
+      free = after + wide(says);
+    }
+    if (rest.length && !narrow) {           // the next one begins and runs off the edge: the queue goes on there
+      const b = rest[0], px = Math.max(left + 4, free + 6, Math.min(x(b.from), W - 230)), top = tops[i], high = rows[0].high;
+      const id = "more-" + c.res, fade = shape(shape(svg, "defs", {}), "linearGradient", {id, x1: 0, x2: 1, y1: 0, y2: 0}), group = shape(svg, "g", {});
+      [[0, 1], [0.6, 0.8], [1, 0]].forEach(([at, op]) => shape(fade, "stop", {offset: at, "stop-color": color, "stop-opacity": op}));
+      if (W - px > 60) {
+        shape(group, "rect", {x: px, y: top + 0.5, width: W - px, height: high - 1, rx: 6, fill: `url(#${id})`, "fill-opacity": 0.22});
+        shape(group, "path", {d: `M${W} ${top + 0.5}H${px + 6}q-6 0 -6 6V${top + high - 6.5}q0 6 6 6H${W}`, fill: "none", stroke: `url(#${id})`});
+        const count = rest.length > 1 ? `ещё ${rest.length - 1} →` : "", room = W - px - 14;
+        put(group, [cutTo(nameOf(b), room), meta_(b) || "…"], px + 7, top + high / 2, "job");
+        if (count) shape(group, "text", {x: W - 2, y: top + high / 2 + 5 + step / 2, "text-anchor": "end", class: "job idle"}, count);
+      } else shape(group, "text", {x: W - 2, y: middle + 5, "text-anchor": "end", class: "job idle"}, `ещё ${rest.length}`);
+      hint(group, "Дальше в очереди", ...(rest.length > 3 ? rest.slice(0, 2) : rest).map(label), rest.length > 3 ? `И ещё ${rest.length - 2}.` : "");
+    } else if (rest.length) {
+      const px = Math.max(free, left, stop < ahead ? x(stop) : 0) + 9, waits = "ждёт " + label(rest[0]), one = c.note && rest.length === 1 && px + 8 + wide(waits) < W;
+      hint(shape(svg, "text", {x: one ? px + 8 : Math.min(px, W - 42), y: middle + 5, class: one ? "job" : "job idle"}, one ? waits : `ещё ${rest.length}`), "Дальше в очереди",
+        ...(rest.length > 3 ? rest.slice(0, 2) : rest).map(label), rest.length > 3 ? `И ещё ${rest.length - 2}.` : "");
+    }
+  });
+}
+
+function workEnd(w, lane) {                 // [the cell "Закончит", a line for the tooltip, is it bad]
+  const late = lane?.end && w.ready > lane.end;
+  if (w.trouble) return [w.trouble === "прервана" ? "прервана" : "похоже, зависла", "Расчёт давно не сообщал о себе.", true];
+  if (w.waiting) return [w.res === "tpu" ? "ждёт TPU" : "ждёт Kaggle", `Ждёт очереди Kaggle с ${moment(w.waiting)}.`, false];
+  if (late) return ["не успеет до конца аренды", `${w.on ? "Нужно считать" : "Карта нужна"} до ${when(w.ready)}.`, true];
+  if (!w.on && lane?.opens && w.begin >= lane.opens) return ["ждёт новой квоты", `Квота обновится ${when(lane.opens)}.`, false];
+  if (!w.on && !w.begin) return ["—", "Когда начнёт, неизвестно.", false];
+  if (!w.on && w.begin - state.at < 60) return w.next ? ["можно начинать", "Ничего впереди не ждёт.", false] : ["готовится", "Расчёт ещё не запущен.", false];
+  if (!w.on) return [w.ready ? when(w.ready) : "нет оценки", `Начнёт ${when(w.begin)}.`, false];
+  if (!w.hours) return ["нет оценки", "Сколько всего часов, никто не оценил.", false];
+  if (!w.ready) return ["дольше оценки", `Оценка была ${whole(w.hours)} ч.`, true];
+  return [when(w.ready), `Закончит ${when(w.ready)}.`, false];
+}
+
+function chanceCell(q) {
+  const td = el("td", has(q.chance) ? `${Math.round(100 * q.chance)} %` : "—", "big");
+  td.dataset.l = "Вероятность";
+  return hint(td, "Вероятность успеха", q.measured ? "Гипотезу уже проверили." : has(q.chance) ? "Оценка до проверки." : q.gain_pair?.[1] === 0 ? "Прироста и не ждём." : "Её никто не оценил.");
+}
+
+function gainCell(q, guess = false) {
+  const td = el("td", q.gain_text ?? "—", guess ? "big guess" : "big");
+  td.dataset.l = "Прирост";
+  if (q.measured) return hint(td, "Измеренный прирост", `Проверка на наших данных${q.borrowed ? ", поверх похожего решения" : q.base ? ", сравнение с " + q.base : ""}.`);
+  return q.gain_text ? hint(td, q.gain_pair[0] !== q.gain_pair[1] ? "Самый большой прирост" : "Ожидаемый прирост", "Если гипотеза сработает.") : hint(td, "Прироста нет", "Его никто не оценил.");
+}
+
+function submitCell(q) {                    // of the 9 hours of a submission: what is taken now and what the change adds
+  const td = el("td"), p = q.submit, present = presentHours();
+  td.dataset.l = "Сабмит";
+  if (!p) {
+    td.append("—");
+    return hint(td, "Сабмит не оценён");
+  }
+  const base = p.base ?? present ?? 0, low = whole(base + p.lo), high = whole(base + p.hi);
+  td.append(pair([el("b", p.text)], strip(9, [[base, "#7d858e"], [p.lo, "var(--board)"], [p.hi - p.lo, "var(--board)", "maybe"], [p.saved, "#7d858e", "hollow"]]), "short"));
+  return hint(td, "Сабмит после этой правки", `Около ${low === high ? low : low + "–" + high} ч из 9.`, p.saved ? "Считалось от прежней, медленной версии." : has(present) ? `Сейчас ${whole(present)} ч.` : "");
+}
+
+// what is left of the way to the verdict, in TF or in hours where the machine has no speed; "over": the run is past its estimate
+function volumeOf(w) {
+  const tf = speedOf(w.res) && (w.hours || w.full), done = tf ? doneOf(w) : w.done ?? 0;
+  const all = tf ? w.full || (w.before ?? 0) + ops(w.res, w.hours) : w.hours ?? 0;
+  const unit = v => tf ? `${opsText(v)} TF` : `${v > 0 && v < 0.05 ? "<0.1" : whole(v)} ч`;
+  if (!all) return {text: done ? "оценки нет" : "—", tip: done ? ["Оценки объёма нет", `Уже потрачено ${unit(done)}.`] : []};
+  if (done > all) return {over: true, text: `пересидел на ${unit(done - all)}`, tip: ["Пересидел оценку", `Ждали ${unit(all)}.`, `Потрачено уже ${unit(done)}.`]};
+  return {text: unit(all - done), tip: done ? ["Осталось по оценке", `Вся проверка — ${unit(all)}.`, `Сделано ${unit(done)}.`] : []};
+}
+
+function statusCell(w) {
+  const td = el("td"), chip = el("span", w.on ? "считается" : w.held ? "ждёт" : "ожидает", w.on ? "chip on" : "chip wait");
+  td.dataset.l = "Статус";
+  chip.style.setProperty("--c", w.on ? colorOf(w.res) : WAITS);
+  td.append(chip);
+  return td;
+}
+
+function whereCell(res, on) {                // the card, in its colour; filled while it computes
+  const td = el("td");
+  td.dataset.l = "Где";
+  if (!res) {
+    td.append("—");
+    return td;
+  }
+  const chip = el("span", on && res === "cpu" && state.cards.node ? "ноутбук" : placeName(res), on ? "chip on" : "chip");
+  chip.style.setProperty("--c", colorOf(res));
+  td.append(chip);
+  const card = state.lanes.find(l => l.res === res)?.name ?? "Арендованная видеокарта";
+  return hint(td, res?.startsWith("rent") ? card : {home: "Домашняя видеокарта", tpu: "Ускоритель Kaggle", t4: "Видеокарты Kaggle", node: "Сервер, считает процессор", cpu: "Процессор"}[res], on ? "Считается сейчас." : "");
+}
+
+const FULL = 1000;                          // TF·h in the full bar of a check: half a day of an RTX 4090
+const speedOf = res => state.tflops?.[res];            // no speed of a machine: its hours stay hours
+const ops = (res, hours) => hours * (speedOf(res) ?? FULL / 12);
+// a hypothesis may have begun on another machine: "before" is the TF made there
+const doneOf = w => (w.before ?? 0) + ops(w.res, w.done ?? 0);
+// "full" is the TF of the whole way to the verdict, "hours" only what stands on the card now; a way shorter than what is done tells nothing
+const allOf = w => w.full && w.full >= doneOf(w) ? w.full : (w.before ?? 0) + ops(w.res, Math.max(w.hours ?? 0, w.done ?? 0));
+// the same of a postponed one; a price already measured is stronger
+const wayOf = (q, c = q.check) => q.full && !q.measured && (!c || speedOf(c.res)) ? q.full : c && c.text !== "—" && speedOf(c.res) ? ops(c.res, c.hi) : 0;
+// the user's unit: «38 TF» is the work of 38 TF during an hour, the tooltip of the cell tells it
+const opsText = v => v > 0 && v < 0.5 ? "<1" : String(Math.round(v));
+const money = v => !state.rate ? "—" : v > 0 && v * state.rate < 0.05 ? "<$0.1" : `$${(v * state.rate).toFixed(1)}`;
+const costText = (res, hours) => speedOf(res) ? `${opsText(ops(res, hours))} TF` : `${whole(hours)} ч`;
+function priceCell(work) {                  // the dollars of a check by its TF, a column of their own
+  const td = el("td", work ? money(work) : "—");
+  td.dataset.l = "Цена";
+  return hint(td, "Цена проверки", "По средней цене арендованных карт.", "TF — мощность, умноженная на часы.");
+}
+
+// the gain times its probability for a thousand TF of work: a gain for one TF would be all zeros; card_stock.py orders by the same
+const YIELD = ["Прирост × вероятность ÷ объём.", "В расчёте на 1000 TF."];
+const likely = q => q.gain_pair?.[1] === 0 ? 0 : q.gain_pair && has(q.chance) ? q.gain_pair[1] * q.chance : null;
+const yieldText = (most, work) => { const v = 1000 * most / work, a = Math.abs(v); return !v ? "0 %" : a < 0.005 ? "<0.01 %" : `${v < 0 ? "−" : ""}${a >= 10 ? Math.round(a) : a >= 1 ? num(a) : a.toFixed(2)} %`; };
+function yieldCell(q, work) {
+  const td = el("td", has(likely(q)) && work ? yieldText(likely(q), work) : "—", "big");
+  td.dataset.l = "Эффективность";
+  return hint(td, "Эффективность", ...YIELD);
+}
+
+// Snapshots written before league 0 used indices 0–3 for the other leagues.
+const queueRank = ({rank}) => {
+  if (!rank) return [6, 0];
+  const league = rank.at(typeof rank.at(-2) === "boolean" ? -3 : -2);
+  return [league + (state?.league_zero ? 0 : 1), rank.at(-1)];
+};
+
+function queueList() {                      // what is computed, then what waits, in the order of the table
+  const all = [...state?.work ?? [], ...(state?.queue ?? []).map(q => ({...q, next: true}))].filter(w => w.listed !== false).map(w => frozen ? {...w, on: false} : w);
+  return [...all.filter(w => w.on), ...all.filter(w => !w.on).sort((a, b) => {
+    const [aLeague, aWorth] = queueRank(a), [bLeague, bWorth] = queueRank(b);
+    return !!a.held - !!b.held || aLeague - bLeague || aWorth - bWorth;    // what waits for files stands last
+  })];
+}
+
+const leagueOf = w =>
+  ["Лига 0: следующая версия", "Лига 1: ускорение сабмита", "Лига 2: смена валидации", "Лига 3: увеличение метрики — по эффективности", "Ускорения впрок: в сабмите есть место", "Лига 4: тяжёлые для сабмита — последними", "Без оценки"][queueRank(w)[0]];
+
+function showQueue() {                      // one list: what is computed now, then what waits; every machine has a queue and numbers of its own
+  const root = box("queue"), list = queueList();
+  if (!list.length) return root.replaceChildren(el("p", state ? "Очередь пуста." : "Нет данных.", "empty"));
+  let place = 0, league = "";
+  root.replaceChildren(table([["№"], ["Статус", "status"], ["Где", "where"], ["Гипотеза"], ["Прирост", "gain"], ["Вероятность", "chance"], ["Осталось", "work"], ["Эффективность", "yield"], ["Цена", "cost"], ["Сабмит", "pay"], ...(frozen ? [] : [["Закончит", "last"]])], list.flatMap(w => {
+    const tr = el("tr"), no = el("td", w.on ? undefined : w.held ? "—" : ++place, "big"), name = el("td", joined(w.text)), check = el("td"), color = w.on ? colorOf(w.res) : WAITS;
+    if (w.on) {
+      const dot = el("i", undefined, "lamp on");
+      dot.style.color = color;
+      no.append(dot);
+    }
+    if (w.unnamed) name.append(el("small", w.unnamed, "note"));
+    const work = speedOf(w.res) && (w.hours || w.done || w.full) ? allOf(w) : 0;
+    check.dataset.l = "Осталось";
+    if (!w.res) check.append("не оценено");
+    else {
+      const v = volumeOf(w);
+      check.append(el("b", v.text, v.over ? "late" : undefined));
+      if (v.tip.length) hint(check, ...v.tip);
+    }
+    tr.append(no, statusCell(w), w.on ? whereCell(w.res, w.on) : el("td"), name, gainCell(w), chanceCell(w), check, yieldCell(w, !w.on && w.full ? w.full : work), priceCell(work), submitCell(w));
+    const group = w.held ? "Ждут файлов или чтений — в очереди машин не стоят" : leagueOf(w);
+    const head = !w.on && group !== league ? leagueRow(league = group, frozen ? 10 : 11) : null, rows = head ? [head, tr] : [tr];
+    if (frozen) return rows;
+    if (w.held) {
+      const none = hint(el("td", "—", "planned"), joined(w.name), "Срока нет: ждёт файлов или чтений.");
+      none.dataset.l = "Закончит";
+      tr.append(none);
+      return rows;
+    }
+    const lane = state.lanes.find(c => c.res === w.res), [text, line, bad] = workEnd(w, lane);
+    const end = hint(el("td", text), joined(w.name), line, bad && lane?.end && w.ready > lane.end ? `Аренда кончится ${when(lane.end)}.` : "");
+    end.dataset.l = "Закончит";
+    end.className = bad ? "late" : w.on ? "" : "plan";
+    tr.append(end);
+    return rows;
+  })));
+  if (!frozen) root.querySelector("table").append(totals(list));
+  headHints(root, "Сколько ещё осталось до вердикта.");
+  hint(root.querySelector("th"), "Место в очереди", "Сначала то, что считается.", "Дальше по лигам, внутри — по эффективности.");
+}
+
+function leagueRow(text, columns) {          // stands over the waiting rows of its league
+  const tr = el("tr", undefined, "league"), td = el("td", text);
+  td.colSpan = columns;
+  tr.append(td);
+  return tr;
+}
+
+function queueSum(list) {                   // the most the queue can give, its work, the rent until it ends and its end
+  const gains = list.map(w => w.gain_pair).filter(Boolean), submits = list.map(w => w.submit).filter(Boolean);
+  const add = (rows, of) => rows.reduce((s, r) => s + of(r), 0), turn = list.filter(w => !w.held), sized = turn.filter(w => speedOf(w.res));
+  const ends = state.lanes.map(c => [c.res, [...c.work, ...c.next].filter(w => w.ready).sort((a, b) => b.ready - a.ready)[0]]).filter(([, w]) => w);
+  const rented = state.wallet?.cards ?? [], priceOf = res => {        // with its share of the disks; what we do not rent costs nothing
+    const card = rented.find(c => c.name === state.cards[res]);
+    return card ? card.price + state.wallet.disks / rented.length : 0;
+  };
+  return {
+    high: add(gains, g => g[1]), likely: add(list, w => likely(w) ?? 0), unknown: list.length - gains.length,
+    submit: add(submits, p => p.hi - p.saved), unsent: list.length - submits.length,
+    done: add(sized, doneOf), all: add(sized, allOf), turn: add(turn, w => likely(w) ?? 0),
+    rent: add(ends, ([res, w]) => priceOf(res) * Math.max(0, w.ready - state.at) / 3600),
+    last: ends.map(([, w]) => w).sort((a, b) => b.ready - a.ready)[0],
+    ours: Math.max(0, ...ends.filter(([res]) => res !== "tpu" && res !== "t4").map(([, w]) => w.ready)),
+  };
+}
+
+function totals(list) {                     // the line under the queue
+  const q = queueSum(list), w = state.wallet, present = presentHours(), foot = el("tfoot"), tr = el("tr"), name = el("td", "Всего", "big");
+  const cell = (label, text, ...tip) => { const td = hint(el("td", text, "big"), ...tip); td.dataset.l = label; return td; };
+  const date = t => `${new Date(t * 1000).toLocaleDateString("ru", {day: "2-digit", month: "2-digit"})} ${clock(t)}`;
+  name.colSpan = 3;
+  tr.append(el("td"), name,
+    cell("Прирост", signed(q.high) + " %", "Потолок прироста", "Если сработает каждая гипотеза.", `С учётом вероятности — ${signed(q.likely)} %.`, q.unknown ? `Без оценки: ${q.unknown}.` : ""),
+    el("td"),
+    cell("Осталось", `${opsText(q.all - q.done)} TF`, "Осталось всей очереди", `Из ${opsText(q.all)} TF сделано ${opsText(q.done)}.`),
+    cell("Эффективность", q.all ? yieldText(q.turn, q.all) : "—", "Эффективность всей очереди", ...YIELD),
+    cell("Цена", w ? `$${num(q.rent)}` : "—", "Аренда до конца очереди", "Остальные машины бесплатны.", w ? `На счёте $${num(w.left)}.` : ""),
+    cell("Сабмит", `${signed(q.submit)} ч`, "Если взять все гипотезы", has(present) ? `Сабмит займёт около ${whole(present + q.submit)} ч из 9.` : "", q.unsent ? `Без оценки: ${q.unsent}.` : ""),
+    q.last ? cell("Закончит", date(q.last.ready), "Конец всей очереди", `Последняя: ${joined(q.last.name)}.`, q.ours && q.ours < q.last.ready ? `Без Kaggle — ${date(q.ours)}.` : "") : el("td", "—"));
+  foot.append(tr);
+  return foot;
+}
+
+function headHints(root, line) {
+  hint(root.querySelector(".gain"), "Прирост точности", "Самое большее, что может дать гипотеза.", "Две границы — если меньше точно не будет.");
+  hint(root.querySelector(".chance"), "Вероятность успеха", "Оценка до проверки.");
+  hint(root.querySelector(".yield"), "Эффективность", ...YIELD);
+  hint(root.querySelector(".pay"), "Полоска — 9 ч сабмита", "Серое занято сейчас.", "Оранжевое добавит правка.");
+  hint(root.querySelector(".work"), "Работа видеокарты", line, "TF — мощность, умноженная на часы.");
+}
+
+function showPostponed() {
+  const list = state?.postponed ?? [], root = box("postponed");
+  if (!list.length) return root.replaceChildren(el("p", state ? "Отложенных правок нет." : "Нет данных.", "empty"));
+  root.replaceChildren(table([["№"], ["Гипотеза"], ["Прирост", "gain"], ["Вероятность", "chance"], ["Объём", "work"], ["Эффективность", "yield"], ["Цена", "cost"], ["Сабмит", "pay"], ["Почему отложена", "last"]], list.map((q, i) => {
+    const tr = el("tr"), check = el("td"), why = el("td", joined(q.why)), c = q.check, work = wayOf(q);
+    check.dataset.l = "Объём";
+    why.dataset.l = "Почему отложена";
+    if (work) check.append(el("b", `${opsText(work)} TF`));
+    else if (!c) check.append("не оценено");
+    else {
+      check.append(el("b", c.text === "—" ? "—" : costText(c.res, c.hi)));
+      if (c.text === "—") hint(check, "Часы не записаны");
+    }
+    tr.append(el("td", i + 1, "big"), el("td", joined(q.text)), gainCell(q, !q.measured), chanceCell(q), check, yieldCell(q, work), priceCell(work), submitCell(q), why);
+    return tr;
+  })));
+  headHints(root, "Всего до вердикта.");
+}
+
+function showTokens() {
+  const T = state?.tokens, facts = box("facts");
+  if (!T) return facts.replaceChildren(el("p", "Нет данных.", "empty"));
+  const {left, last, pace, ends} = burning(T), late = Date.now() / 1000 - T.at > 3600;
+  const fact = (value, text, cls) => { const d = el("div"); d.append(el("b", value), el("span", text, cls)); return d; };
+  const enough = !(ends <= T.end), bar = el("div", undefined, "line bar"), fill = el("i");
+  fill.style.width = left + "%";
+  bar.append(fill);
+  const rest = [T.used >= 1 && `Это примерно ${tokens(left * T.tokens / T.used)} токенов.`, `Обновится ${when(T.end)}.`,
+    has(T.five) ? `На ближайшие 5 ч осталось ${100 - T.five} %.` : ""];
+  facts.replaceChildren(
+    hint(fact(left + " %", late ? "данные от " + moment(T.at) : "осталось до " + new Date(T.end * 1000).toLocaleDateString("ru", {day: "2-digit", month: "2-digit"}), late ? "note" : ""), "Осталось на неделю", ...rest),
+    hint(fact(share(pace) + " в час", enough ? "хватит" : "не хватит", enough ? "good" : "late"), "Расход за последние сутки",
+      last.length && pace > 0 ? `Так токены кончатся ${when(ends)}.` : "", `Лимит обновится ${when(T.end)}.`),
+    hint(bar, "Осталось на неделю", ...rest));
+}
+
+const tokens = v => v >= 1e9 ? num(v / 1e9) + " млрд" : Math.round(v / 1e6) + " млн", share = v => v.toFixed(2) + " %";
+function burning(T) {                       // the last 24 full hours, the pace, and what the pace may be
+  const left = Math.max(0, 100 - T.used), last = T.hours.slice(-25, -1), pace = last.reduce((s, h) => s + h[1] + h[2], 0) / Math.max(1, last.length);
+  return {left, last, pace, allowed: left / Math.max(1, (T.end - T.at) / 3600), ends: T.at + left / pace * 3600};
+}
+
+function burnHeight(root) {                 // what the agents below leave of the panel, which is as high as the timeline beside it
+  const panel = root.closest("section"), beside = box("line").closest("section");
+  if (panel.offsetTop !== beside.offsetTop) return 190;
+  const agents = panel.querySelector(".spend"), style = getComputedStyle(agents), edge = agents.getBoundingClientRect().top;
+  // what the agents need themselves: their box takes all that is left, so its own height says nothing
+  const need = Math.max(0, ...[...agents.children].map(c => c.getBoundingClientRect().bottom - edge + agents.scrollTop)) + parseFloat(style.marginTop);
+  return Math.max(70, Math.floor(panel.getBoundingClientRect().bottom - parseFloat(getComputedStyle(panel).paddingBottom) - 1 - root.getBoundingClientRect().top - need));
+}
+
+function drawBurn() {
+  const root = box("burn"), T = state?.tokens;
+  root.replaceChildren();
+  if (!T) return;
+  const {last, allowed} = burning(T), sum = h => h[1] + h[2], W = root.clientWidth, H = burnHeight(root), l = 62, r = 6, t = 8, b = 24;
+  const top = Math.max(1, allowed, ...last.map(sum)), tick = [0.5, 1, 2, 5].find(s => top / s <= 5) ?? 10, y = v => H - b - (H - t - b) * v / top, step = (W - l - r) / 24;
+  const svg = shape(root, "svg", {width: W, height: H, role: "img", "aria-label": "Сколько процентов квоты уходило каждый час за сутки"});
+  for (let v = 0; v <= top; v += tick) {
+    shape(svg, "line", {x1: l, x2: W - r, y1: y(v), y2: y(v), stroke: v ? "var(--grid)" : "var(--axis)"});
+    shape(svg, "text", {x: l - 8, y: y(v) + 4, "text-anchor": "end"}, v ? num(v) + " %" : "0");
+  }
+  last.forEach((h, i) => {
+    const x = l + step * i + 1.5, width = Math.min(24, step - 3), up = y(sum(h));
+    shape(svg, "rect", {x, y: up, width, height: H - b - up, fill: "var(--raw)", rx: 2});
+    if (new Date(h[0] * 1000).getHours() % 6 === 0) shape(svg, "text", {x: Math.min(x + width / 2, W - 20), y: H - 6, "text-anchor": "middle"}, clock(h[0]));
+  });
+  shape(svg, "line", {x1: l, x2: W - r, y1: y(allowed), y2: y(allowed), stroke: "var(--ink)", "stroke-width": 1.5, "stroke-dasharray": "6 4"});
+  last.forEach((h, i) => hint(shape(svg, "rect", {x: l + step * i, y: t, width: step, height: H - t - b, class: "hit"}),
+    `${clock(h[0])}: ${share(sum(h))} квоты`, `Из них этот проект — ${share(h[1])}.`,
+    "Пунктир — расход, при котором хватит до сброса."));
+}
+
+const AGENTS = {                            // the agents of the team by their files in .claude/agents, and the three others of loop/tokens.py
+  lead: ["Дирижёр", "Ведёт цикл и запускает остальных агентов.", "В этой же сессии идёт разговор с ментором."],
+  "hypothesis-executor": ["Исполнитель", "Пишет код гипотезы и запускает её расчёт."],
+  "run-watcher": ["Дежурный", "Ждёт конца расчёта и забирает результат."],
+  "hypothesis-evaluator": ["Оценщик", "До проверки предсказывает прирост, шанс и цену."],
+  "hypothesis-generator": ["Генератор", "Придумывает новые гипотезы порциями."],
+  "hypothesis-generator-speedup": ["Оптимизатор", "Ищет, на чём сабмит может сберечь время."],
+  "data-analyst": ["Аналитик данных", "Разбирает ошибки модели и пишет наблюдения."],
+  "forum-scout": ["Разведчик", "Собирает идеи из обсуждений и ноутбуков Kaggle."],
+  "secretary": ["Секретарь", "Отвечает в Telegram и передаёт поручения дирижёру."],
+  "helper": ["Помощник", "Отдельные проверки и разборы вне команды."],
+  session: ["Диалоги с тобой", "Остальные сессии проекта: дашборд, сабмит, вопросы."],
+};
+
+function showSpend() {                      // who spends the tokens of this project: the last 24 hours, by the prices of the API
+  const T = state?.tokens, rows = T?.agents ?? [], facts = box("spend-facts"), root = box("spend");
+  root.replaceChildren();
+  if (!rows.length) return facts.replaceChildren(el("p", T?.agents ? "За сутки агенты не работали." : "Нет данных.", "empty"));
+  const sum = key => rows.reduce((s, a) => s + (a[key] ?? 0), 0), usd = v => v < 0.5 ? "<$1" : "$" + Math.round(v);
+  const part = v => !has(v) ? "" : v < 0.05 ? "<0.1 %" : num(v) + " %";
+  const now = T.now, minutes = now && `Среднее за последние ${now.minutes} минут.`, pace = v => !v ? "0" : (v < 0.05 ? "<0.1" : num(v)) + " %/ч";
+  const rate = now && Object.values(now.agents).reduce((s, a) => s + a.rate, 0), allowed = burning(T).allowed;
+  const checked = state.points.filter(p => p.kind !== "raw" && T.at - new Date(p.time) / 1000 < 86400).length, total = sum("usd");
+  const fact = (value, text, ...tip) => { const d = el("div"); d.append(el("b", value), el("span", text)); return hint(d, ...tip); };
+  facts.replaceChildren(
+    fact(usd(total), "за сутки по тарифам API", "Это не счёт", "Агенты работают по подписке.", "Столько стоили бы их токены через API."),
+    fact(part(rows.some(a => has(a.share)) ? sum("share") : null) || "—", "недельной квоты", "Доля недельной квоты", "Столько этот проект потратил за сутки."),
+    fact(now ? pace(rate) : "—", "сейчас", "Расход прямо сейчас", now ? minutes : "Свежих данных нет.", `До конца недели хватит, если тратить ${pace(allowed)}.`),
+    fact(checked, "проверено гипотез", "Проверено за сутки", "Повторы одной гипотезы считаются один раз."),
+    fact(checked ? usd(total / checked) : "—", "за гипотезу", "Цена одной гипотезы", "Весь расход за сутки, делённый на число проверенных."));
+  root.append(table([["Агент"], [""], ["Расход", "num"], ["Квота", "num"], ["Сейчас", "num"]], rows.map(a => {
+    const [name, ...about] = AGENTS[a.agent] ?? [a.agent], one = now?.agents[a.agent], tr = el("tr"), bar = el("td");
+    bar.append(strip(rows[0].usd, [[a.usd, "var(--raw)"]]));
+    tr.append(el("td", name), bar, el("td", usd(a.usd)), el("td", part(a.share)), el("td", now ? pace(one?.rate) : "—", one ? "" : "still"));
+    tr.cells[0].append(" ", el("small", a.model, "model"));
+    return hint(tr, name, about[0], `${a.model}, запусков за сутки: ${a.runs}.`, !now ? "" : one ? `Сейчас: ${pace(one.rate)}, среднее за ${now.minutes} минут.` : `Последние ${now.minutes} минут не работал.`);
+  })));
+}
+
+function mark(parent, kind, x, y, size = 5) {
+  const paint = {fill: `var(${KINDS[kind][1]})`, stroke: "var(--panel)", "stroke-width": 1.5};
+  if (kind === "worse") return shape(parent, "polygon", {points: `${x - size - 1},${y - size} ${x + size + 1},${y - size} ${x},${y + size + 1}`, ...paint});
+  if (kind === "recount") return shape(parent, "path", {d: `M${x + size} ${y}A${size} ${size} 0 1 1 ${x} ${y - size}M${x - 1} ${y - size - 3}L${x + 3} ${y - size}L${x - 1} ${y - size + 3}`,
+    fill: "none", stroke: paint.fill, "stroke-width": 2});
+  if (kind === "in_stack") return shape(parent, "rect", {x: x - size + 0.5, y: y - size + 0.5, width: 2 * size - 1, height: 2 * size - 1, fill: "var(--panel)", stroke: paint.fill, "stroke-width": 2});
+  if (kind === "speed") return shape(parent, "path", {d: `M${x - size} ${y - size}L${x} ${y}L${x - size} ${y + size}M${x} ${y - size}L${x + size} ${y}L${x} ${y + size}`,
+    fill: "none", stroke: paint.fill, "stroke-width": 2.5});
+  if (kind === "raw") return shape(parent, "rect", {x: x - size + 0.5, y: y - size + 0.5, width: 2 * size - 1, height: 2 * size - 1, transform: `rotate(45 ${x} ${y})`, ...paint});
+  return shape(parent, "circle", {cx: x, cy: y, r: kind === "accepted" ? size + 1 : size - 0.5, ...paint});
+}
+
+function drawChecks() {
+  const root = box("checks"), all = state?.points.filter(p => !p.chart_hidden) ?? [], legend = box("checks-legend");
+  root.replaceChildren();
+  legend.replaceChildren();
+  spots = [];
+  picked = -1;
+  box("checks-title").textContent = "Какие гипотезы улучшили модель" + (all.length ? `: ${all.filter(p => p.version !== null).length} из ${all.filter(p => !["raw", "speed", "recount"].includes(p.kind)).length}` : "");
+  root.style.height = all.length ? "" : "auto";
+  if (!all.length) return root.append(el("p", state ? "Проверок ещё не было. Точка появится после первого вердикта." : "Нет данных.", "empty"));
+
+  const W = root.clientWidth, H = root.clientHeight, left = 58, right = 24, bottom = 30;
+  const gains = all.map(p => p.gain ?? 0), high = Math.max(1, ...gains);
+  const low = Math.max(Math.min(-1, ...gains), -Math.max(3, high));       // far below is an arrow at the edge
+  const step = [0.5, 1, 2, 5, 10, 20].find(s => (high - low) / s <= 7) ?? 50;
+  const y0 = Math.floor(low / step) * step, y1 = Math.ceil(high / step) * step;
+  // A place on the axis for every point, in the order of first checks, and one for every version no point stands for (v0-v2).
+  const began = p => p.first ?? p.time;
+  const marks = kept().filter(([v, n]) => n !== null && v.date && !all.some(p => p.version === n))
+    .map(([v, n]) => ({n, date: v.date, before: all.filter(p => began(p).slice(0, 10) < v.date).length}));
+  const wide = 64;                      // a version without a point takes this much of the axis: its date is read under it
+  const step_x = all.length > 1 ? (W - left - right - 28 - wide * marks.length) / (all.length - 1) : 0;
+  const x = i => left + 14 + step_x * i + wide * marks.filter(m => m.before <= i).length;
+  marks.forEach((m, k) => m.x = left + 14 + step_x * m.before + wide * k);
+  const labels = [], ends = [];             // version labels go up a row when they would touch
+  [...marks.map(m => ({x: m.x, n: m.n})), ...all.map((p, i) => ({x: x(i), n: p.version, i}))]
+    .filter(tag => tag.n !== null).sort((a, b) => a.x - b.x).forEach(tag => {
+      let row = ends.findIndex(e => tag.x - e > 32);
+      if (row < 0) row = ends.length;
+      ends[row] = tag.x;
+      labels.push({...tag, row});
+    });
+  const top = 12 + 16 * Math.max(1, ends.length), y = v => H - bottom - (H - top - bottom) * (v - y0) / (y1 - y0);
+  const svg = shape(root, "svg", {width: W, height: H, role: "img", "aria-label": "Прирост каждой проверенной гипотезы"});
+  for (let t = y0; t <= y1 + 1e-9; t += step) {
+    shape(svg, "line", {x1: left, x2: W - right, y1: y(t), y2: y(t), stroke: Math.abs(t) < 1e-9 ? "var(--ink-2)" : "var(--grid)"});
+    shape(svg, "text", {x: left - 8, y: y(t) + 4, "text-anchor": "end"}, Math.abs(t) < 1e-9 ? "0" : (t < 0 ? "−" : "+") + String(Math.abs(t)));
+  }
+  shape(svg, "text", {transform: `translate(13 ${(top + H - bottom) / 2}) rotate(-90)`, "text-anchor": "middle"}, "разница, пунктов");
+  let edge = -99;
+  [...marks.map(m => [m.x, m.date]), ...all.map((p, i) => [x(i), began(p)])].sort((a, b) => a[0] - b[0]).forEach(([px, date], k, dates) => {
+    if ((k && dates[k - 1][1].slice(0, 10) === date.slice(0, 10)) || px - edge < 52) return;
+    edge = px;
+    shape(svg, "line", {x1: px, x2: px, y1: H - bottom, y2: H - bottom + 5, stroke: "var(--axis)"});
+    shape(svg, "text", {x: px, y: H - 8, "text-anchor": "middle"}, day(date));
+  });
+  labels.forEach(tag => {
+    const up = top - 8 - 16 * tag.row, own = tag.i !== undefined;       // own: the version is a point of the graph
+    shape(svg, "line", {x1: tag.x, x2: tag.x, y1: up + 4, y2: own ? y(gains[tag.i]) : H - bottom, stroke: own ? "var(--good)" : "var(--ink-2)",
+      opacity: 0.6, ...(own ? {} : {"stroke-dasharray": "4 4"})});
+    shape(svg, "text", {x: tag.x, y: up, "text-anchor": "middle", class: "value"}, "v" + tag.n);
+  });
+  const ring = shape(svg, "circle", {r: 10, fill: "none", stroke: "var(--ink)", visibility: "hidden"});
+  const stackLabels = [];
+  let below = 0;
+  all.forEach((p, i) => {
+    const out = gains[i] < y0, cy = out ? H - bottom - 9 : y(gains[i]);
+    if (out) {
+      below++;
+      shape(svg, "line", {x1: x(i), x2: x(i), y1: cy - 16, y2: cy - 4, stroke: `var(${KINDS[p.kind][1]})`, "stroke-width": 2});
+    }
+    mark(svg, p.kind, x(i), cy);
+    spots.push([x(i), cy]);
+    if (p.kind === "in_stack") {
+      const label = stackLabels.at(-1);
+      if (label && x(i) - label.left < 50 && Math.abs(cy - label.y) < 14) {
+        label.right = x(i);
+        label.y = Math.min(label.y, cy);
+      } else {
+        stackLabels.push({left: x(i), right: x(i), y: cy});
+      }
+    }
+  });
+  for (const label of stackLabels) {
+    const middle = (label.left + label.right) / 2;
+    shape(svg, "text", {x: Math.min(W - 28, middle), y: label.y - 10, "text-anchor": "middle", class: "stack-label"}, KINDS.in_stack[0]);
+  }
+  for (const kind in KINDS) {
+    const n = all.filter(p => p.kind === kind).length, item = el("span");
+    if (!n) continue;
+    const icon = shape(item, "svg", {width: 14, height: 14});
+    mark(icon, kind, 7, 7);
+    item.append(`${KINDS[kind][0]}: ${n}`);
+    legend.append(item);
+  }
+  if (below) legend.append(el("span", `со стрелкой у нижнего края — ниже шкалы: ${below}`));
+  root.pick = i => {
+    picked = i;
+    ring.setAttribute("visibility", i < 0 ? "hidden" : "visible");
+    if (i < 0) return hide();
+    const [cx, cy] = spots[i], p = all[i];
+    ring.setAttribute("cx", cx);
+    ring.setAttribute("cy", cy);
+    const verdict = p.version !== null ? `стала v${p.version}` : {speed: "ускорение, ещё не в сабмите", same: "не помогла", worse: "стало хуже", in_stack: "ждёт проверки в стопке",
+      recount: "пересчитываем", raw: "ещё не отлажена"}[p.kind] ?? KINDS[p.kind][0];
+    const color = p.kind === "speed" ? "--valid" : p.kind === "accepted" ? "--good" : p.kind === "worse" ? "--bad" : "--ink", number = document.createDocumentFragment();
+    number.append(verdict);
+    const v = p.version === null ? null : kept().find(([, n]) => n === p.version)?.[0];
+    const own = () => [has(p.gain) ? tipLine(`var(${color})`, gainText(p.gain, p.base, p.borrowed), ORGANIC[0]) : tipLine(null, "—", ORGANIC[0]),
+      has(p.logloss_gain) && !p.borrowed ? tipLine(null, change(-p.logloss_gain, true), ORGANIC[1]) : tipLine(null, "—", ORGANIC[1]), ...holdLines(p)];
+    fillTip(p.name, number, p.idea, p.former ? "Замер на прежней основе." : p.result, ...(v ? versionLines(v) : own()));
+    placeTip(root, cx, cy);
+  };
+}
+
+box("checks").addEventListener("pointermove", e => {
+  const at = box("checks").getBoundingClientRect(), px = e.clientX - at.left, py = e.clientY - at.top;
+  let best = -1, far = 40;
+  spots.forEach(([a, b], i) => { const d = Math.hypot(a - px, b - py); if (d < far) { far = d; best = i; } });
+  if (best !== picked) box("checks").pick?.(best);
+});
+box("checks").addEventListener("pointerleave", () => box("checks").pick?.(-1));
+box("checks").addEventListener("blur", () => box("checks").pick?.(-1));
+box("checks").addEventListener("keydown", e => {
+  const move = {ArrowRight: 1, ArrowLeft: -1}[e.key];
+  if (!move || !spots.length) return;
+  e.preventDefault();
+  box("checks").pick(Math.max(0, Math.min(spots.length - 1, picked + move)));
+});
+
+function refresh() {
+  const age = state ? Date.now() / 1000 - state.at : 0, old = !frozen && age > OLD;
+  box("fresh").textContent = frozen ? "" : !state ? "живых данных нет" : `обновлено ${old ? moment(state.at) : new Date(state.at * 1000).toLocaleTimeString("ru")}`
+    + (old ? `, данные устарели на ${lasting(age)}` : "");
+  box("fresh").className = state && !old ? "" : "note";
+  showCycle(old);
+  // every panel is drawn anew only when its own numbers change: a tooltip under the pointer stays
+  if (state) versions = state.versions;
+  const tick = state && Math.floor(state.at / 300), present = presentHours();
+  const panels = {
+    line: [[state?.lanes, state?.lent, tick], drawLine],
+    tokens: [[state?.tokens && {...state.tokens, at: 0}, state?.points.length, tick, box("line").offsetHeight], () => { showTokens(); showSpend(); drawBurn(); }],
+    queue: [[state?.work, state?.queue, state?.lanes?.map(c => [c.end, c.opens]), state?.lent, present], showQueue],
+    postponed: [[state?.postponed, present], showPostponed],
+  };
+  if (frozen) delete panels.line, delete panels.tokens;
+  for (const [name, [data, show]] of Object.entries(panels)) {
+    const now = JSON.stringify([!state, data]);
+    if (now !== shown[name]) {
+      shown[name] = now;
+      show();
+    }
+  }
+  if (hinted && !hinted.isConnected) {      // the table was drawn anew under the pointer
+    hinted = null;
+    hide();
+  }
+  tellWaiting();
+  const content = JSON.stringify([state?.versions, state?.unnumbered, state?.points, state?.counts, state?.champion, state?.medals && {...state.medals, at: 0}]);
+  if (content === drawn) return;
+  drawn = content;
+  if (state) versions = state.versions;
+  if (state?.medals) MEDALS = state.medals;
+  fillVersions();
+  draw();
+  drawSubmit();
+  drawChecks();
+}
+
+let stamp;               // of the page in this tab; empty in the data while the public site is being laid out
+window.onLoopState = s => { if (stamp && s.page && s.page !== stamp) location.reload(); stamp ||= s.page; state = s; };      // the page itself was changed: an open tab must not draw new data by old code
+// The public copy (loop/publish.py) puts the data of every minute into a file of its own: GitHub keeps an old copy of a known name for minutes.
+const MINUTES = "https://raw.githubusercontent.com/vasilii-ai/loop-board-5ed51b53/live/";
+let minute = 0;
+async function rereadMinutes() {
+  const now = Math.floor((Date.now() - 30000) / 60000);     // half a minute to send the file
+  for (let m = now; m > now - 10; m--) {
+    if (m === minute) return refresh();
+    const answer = await fetch(`${MINUTES}${m}.js`).catch(() => null);
+    if (!answer?.ok) continue;
+    const text = await answer.text();
+    minute = m;
+    window.onLoopState(JSON.parse(text.slice(text.indexOf("(") + 1, text.lastIndexOf(")"))));
+    return refresh();
+  }
+  rereadFile();
+}
+
+const reread = () => MINUTES ? rereadMinutes() : rereadFile();
+function rereadFile() {
+  const script = el("script");
+  script.src = "live/state.js?" + Date.now();
+  script.onload = script.onerror = () => { script.remove(); refresh(); };
+  document.head.append(script);
+}
+
+refresh();
+reread();
+setInterval(reread, REREAD * 1000);
+new ResizeObserver(draw).observe(plot);
+new ResizeObserver(drawSubmit).observe(box("lanes"));
+new ResizeObserver(drawChecks).observe(box("checks"));
+new ResizeObserver(drawLine).observe(box("line"));
+new ResizeObserver(drawBurn).observe(box("burn"));
+new ResizeObserver(drawBurn).observe(box("line").closest("section"));
+</script>
+</body>
+</html>
